@@ -1,0 +1,19 @@
+# Opt-in remote access for the web profile: dials a cloudflared quick tunnel
+# and prints its URL. URL-is-the-credential: anyone holding the printed URL
+# drives this machine's agent (shell included); PRIVILEGED_METHODS stay
+# loopback-only. Treat this overlay like handing out a shell session.
+# Requires the cloudflared binary on PATH (or DSH_TUNNEL_BIN pointing at it).
+- insert:
+    - id: tunnel
+      name: '@deepseek-ai/dsh-host-tunnel'
+      config:
+        backend: cloudflared
+        # 测试/部署可用 env 换掉二进制（冒烟用假 fixture 替身）
+        binary: !!js process.env.DSH_TUNNEL_BIN ?? 'cloudflared'
+
+# 重述 connection 行：把隧道域名拼进 /api 信任栅栏。本行 inject tunnel，
+# Loader 的惰性表达式解析会等隧道事实服务就绪——动态域名的时序由它解决。
+- id: connection
+  inject: [webRuntime, tunnel]
+  config:
+    trustedHosts: !!js "[...ctx.webRuntime.trustedHosts, ctx.tunnel.host]"

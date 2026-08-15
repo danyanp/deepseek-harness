@@ -382,7 +382,11 @@ function rootProjectReferences(): Set<string> {
   // sides merge cordis Context under the same keys, so one program cannot see
   // both — but this BFS only collects reference paths, it never forms a
   // program). Seed the solution and follow nested aggregate references to
-  // collect the covered leaf project set.
+  // collect the covered leaf project set. A reference records its own
+  // directory: a bare directory reference names a package root directly, and
+  // a face-split package is referenced as `<package>/tsconfig.<face>.json`.
+  // Directories that are not package roots (the repository root, aggregate
+  // files) never match `localPackages`, so recording them is inert.
   const collected = new Set<string>()
   const queue = [resolve(root, 'tsconfig.json')]
   const seen = new Set<string>()
@@ -397,8 +401,12 @@ function rootProjectReferences(): Set<string> {
     for (const reference of references) {
       if (typeof reference.path !== 'string') continue
       const target = resolve(dirname(file), reference.path)
-      if (target.endsWith('.json')) queue.push(target)
-      else collected.add(target)
+      if (target.endsWith('.json')) {
+        queue.push(target)
+        collected.add(dirname(target))
+      } else {
+        collected.add(target)
+      }
     }
   }
   return collected

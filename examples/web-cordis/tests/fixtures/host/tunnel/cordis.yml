@@ -1,0 +1,20 @@
+# REAL-composition smoke tree for @deepseek-ai/dsh-host-tunnel: webserver +
+# connection + tunnel, with the fake cloudflared binary selected by the spec.
+- id: webserver
+  name: '@deepseek-ai/dsh-host-webserver'
+  config:
+    host: 127.0.0.1
+    port: 0
+
+- id: connection
+  name: '@deepseek-ai/dsh-client-connection'
+  inject: [tunnel]
+  config:
+    trustedHosts: !!js "[ctx.tunnel.host]"
+
+- id: tunnel
+  name: '@deepseek-ai/dsh-host-tunnel'
+  config:
+    backend: cloudflared
+    binary: !!js process.env.DSH_TUNNEL_BIN ?? 'cloudflared'
+    printUrl: true
