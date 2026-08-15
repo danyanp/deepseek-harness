@@ -131,6 +131,6 @@ describe('failure paths', () => {
   })
 
   it('Config refuses an unknown backend (frpc arrives as a later union member)', () => {
-    expect(() => Config({ backend: 'frpc' } as unknown as Record<string, unknown>)).toThrow()
+    expect(() => Config({ backend: 'frpc' } as unknown as TunnelConfig)).toThrow()
   })
 })
