@@ -8,7 +8,7 @@
  * @module @deepseek-ai/dsh-host-tunnel/parse
  */
 
-const QUICK_TUNNEL = /https:\/\/(?!\s*api\.\s*)([a-z0-9][a-z0-9\s-]*[a-z0-9]\.trycloudflare\.com)/
+const QUICK_TUNNEL = /https:\/\/([a-z0-9-][a-z0-9 \t-]*?\.trycloudflare\.com)/g
 
 /**
  * Extract the first assigned quick-tunnel hostname.
@@ -16,6 +16,14 @@ const QUICK_TUNNEL = /https:\/\/(?!\s*api\.\s*)([a-z0-9][a-z0-9\s-]*[a-z0-9]\.tr
  * @returns the bare hostname (no scheme, no port), or undefined when absent.
  */
 export function extractQuickTunnelHost(output: string): string | undefined {
-  const match = QUICK_TUNNEL.exec(output)
-  return match?.[1]?.replace(/\s+/g, '')
+  for (const match of output.matchAll(QUICK_TUNNEL)) {
+    const raw = match[1]
+    if (raw === undefined) continue
+    // Two-stream accumulation can interleave foreign text mid-URL; the class
+    // admits blanks/tabs so a split candidate still matches, then strips back
+    // to a hostname. The registration endpoint is skipped, never returned.
+    const candidate = raw.replace(/[ \t]+/g, '')
+    if (candidate !== 'api.trycloudflare.com') return candidate
+  }
+  return undefined
 }

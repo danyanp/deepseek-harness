@@ -32,4 +32,9 @@ describe('extractQuickTunnelHost', () => {
     expect(extractQuickTunnelHost('')).toBeUndefined()
     expect(extractQuickTunnelHost('https://example.com')).toBeUndefined()
   })
+
+  it('skips an api endpoint split mid-token and returns the banner host', () => {
+    const split = 'INF Requesting https://a pi.trycloudflare.com/assign\n' + BANNER
+    expect(extractQuickTunnelHost(split)).toBe('example-words-here-try.trycloudflare.com')
+  })
 })
