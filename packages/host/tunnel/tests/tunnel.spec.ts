@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import WebServer from '@deepseek-ai/dsh-host-webserver'
 import { apply as mountTunnel, Config } from '../src/index.ts'
-import type { TunnelConfig } from '../src/index.ts'
+import type { CloudflaredConfig, TunnelConfig } from '../src/index.ts'
 
 const FAKE_BIN = fileURLToPath(new URL('./fake-cloudflared.mjs', import.meta.url))
 
@@ -39,7 +39,7 @@ afterEach(async () => {
  * @param config - plugin config overrides over `{ backend: 'cloudflared', binary: FAKE_BIN }`.
  * @returns the `apply(ctx, config)` promise, so failure-path tests can reject it.
  */
-async function bootTunnel(config: Partial<TunnelConfig> = {}): Promise<void> {
+async function bootTunnel(config: Partial<CloudflaredConfig> = {}): Promise<void> {
   ctx = new Context()
   ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 })
   await vi.waitFor(() => {
@@ -130,7 +130,7 @@ describe('failure paths', () => {
     await ctx2.fiber.dispose()
   })
 
-  it('Config refuses an unknown backend (frpc arrives as a later union member)', () => {
-    expect(() => Config({ backend: 'frpc' } as unknown as TunnelConfig)).toThrow()
+  it('Config refuses an unknown backend (the union has cloudflared and frpc)', () => {
+    expect(() => Config({ backend: 'ngrok' } as unknown as TunnelConfig)).toThrow()
   })
 })
