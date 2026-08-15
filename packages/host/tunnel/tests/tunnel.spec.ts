@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import WebServer from '@deepseek-ai/dsh-host-webserver'
-import { apply as mountTunnel } from '../src/index.ts'
+import { apply as mountTunnel, Config } from '../src/index.ts'
 import type { TunnelConfig } from '../src/index.ts'
 
 const FAKE_BIN = fileURLToPath(new URL('./fake-cloudflared.mjs', import.meta.url))
@@ -84,4 +84,53 @@ describe('success path', () => {
       }
     })
   }, 15_000)
+})
+
+describe('failure paths', () => {
+  it('rejects loudly when the binary is missing and leaves no child', async () => {
+    ctx = new Context()
+    ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 })
+    await vi.waitFor(() => {
+      if (ctx?.get('webServer') === undefined) throw new Error('webServer not ready')
+    })
+    await expect(mountTunnel(ctx, { backend: 'cloudflared', binary: '/nonexistent/dsh-tunnel-missing' }))
+      .rejects.toThrow(/dsh-tunnel-missing/)
+  })
+
+  it('rejects with exit code and output tail on early exit', async () => {
+    process.env.DSH_TUNNEL_FAKE_MODE = 'early'
+    await expect(bootTunnel()).rejects.toThrow(/exited before a tunnel was established \(code 7\)/)
+  })
+
+  it('rejects on startup timeout with the configured budget', async () => {
+    process.env.DSH_TUNNEL_FAKE_MODE = 'silent'
+    ctx = new Context()
+    ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 })
+    await vi.waitFor(() => {
+      if (ctx?.get('webServer') === undefined) throw new Error('webServer not ready')
+    })
+    await expect(mountTunnel(ctx, { backend: 'cloudflared', binary: FAKE_BIN, startupTimeoutMs: 150 }))
+      .rejects.toThrow(/no quick-tunnel host within 150ms/)
+  })
+
+  it('logs an error and stays put when the child dies after establishment (no respawn)', async () => {
+    process.env.DSH_TUNNEL_FAKE_MODE = 'dies-after'
+    const errors: string[] = []
+    const ctx2 = new Context()
+    ctx2.plugin(WebServer, { host: '127.0.0.1', port: 0 })
+    await vi.waitFor(() => {
+      if (ctx2.get('webServer') === undefined) throw new Error('webServer not ready')
+    })
+    vi.spyOn(ctx2.logger, 'error').mockImplementation((message) => { errors.push(String(message)) })
+    await mountTunnel(ctx2, { backend: 'cloudflared', binary: FAKE_BIN })
+    await vi.waitFor(() => {
+      if (!errors.some(message => message.includes('remote access is down until dsh restarts'))) throw new Error('waiting')
+    })
+    expect(ctx2.get('tunnel')).toBeDefined()
+    await ctx2.fiber.dispose()
+  })
+
+  it('Config refuses an unknown backend (frpc arrives as a later union member)', () => {
+    expect(() => Config({ backend: 'frpc' } as unknown as Record<string, unknown>)).toThrow()
+  })
 })

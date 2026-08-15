@@ -88,6 +88,7 @@ export async function apply(ctx: Context, config?: TunnelConfig): Promise<void> 
   })
   let output = ''
   let exited = false
+  let stopping = false
   const onChunk = (chunk: Buffer): void => {
     output = (output + chunk.toString('utf8')).slice(-MAX_OUTPUT_BYTES)
   }
@@ -98,6 +99,7 @@ export async function apply(ctx: Context, config?: TunnelConfig): Promise<void> 
   // Registered before the race: a rejected apply must still clean the child
   // (fiber rollback runs effects), and dispose must reach quiescence.
   const stop = (): Promise<void> => new Promise<void>((resolve) => {
+    stopping = true
     if (exited) { resolve(); return }
     child.once('exit', () => { resolve() })
     child.kill('SIGTERM')
@@ -110,27 +112,32 @@ export async function apply(ctx: Context, config?: TunnelConfig): Promise<void> 
 
   let timer: NodeJS.Timeout | undefined
   let onExit: ((code: number | null) => void) | undefined
+  let onError: ((err: Error) => void) | undefined
   const host = await new Promise<string>((resolve, reject) => {
-    const found = extractQuickTunnelHost(output)
-    if (found !== undefined) { resolve(found); return }
-    onExit = (code) => {
-      reject(new Error(`host-tunnel: ${binary} exited before a tunnel was established (code ${String(code)}); output tail: ${output.slice(-512)}`))
+    onError = (err: Error): void => {
+      reject(new Error(`host-tunnel: cannot run ${binary}: ${String(err)}`))
     }
-    child.once('exit', onExit)
+    child.once('error', onError)
     const probe = (): void => {
       const foundLate = extractQuickTunnelHost(output)
       if (foundLate !== undefined) resolve(foundLate)
     }
     child.stdout?.on('data', probe)
     child.stderr?.on('data', probe)
+    onExit = (code) => {
+      reject(new Error(`host-tunnel: ${binary} exited before a tunnel was established (code ${String(code)}); output tail: ${output.slice(-512)}`))
+    }
+    child.once('exit', onExit)
     timer = setTimeout(() => {
       reject(new Error(`host-tunnel: no quick-tunnel host within ${String(startupTimeoutMs)}ms from ${binary}; output tail: ${output.slice(-512)}`))
     }, startupTimeoutMs)
   }).finally(() => {
     clearTimeout(timer)
     if (onExit !== undefined) child.off('exit', onExit)
+    if (onError !== undefined) child.off('error', onError)
   })
-  child.once('exit', (code) => {
+  child.once('exit', (code, _signal) => {
+    if (stopping) return
     // Quick-tunnel URLs die with the process, and the fence already sampled
     // this host; a restart would mint an unreachable new one. Loud, no respawn.
     ctx.logger.error(`host-tunnel: cloudflared exited (code ${String(code)}); remote access is down until dsh restarts`)
@@ -144,6 +151,9 @@ export async function apply(ctx: Context, config?: TunnelConfig): Promise<void> 
     const print = (): void => { console.log(`dsh tunnel: ${facts.url}`) }
     const settled = ctx.get('loader')?.await()
     if (settled === undefined) print()
-    else void settled.then(() => { if (ctx.get('webServer') !== undefined) print() }, () => {})
+    else {
+      // Loader reports a failed boot; this row only stays quiet.
+      void settled.then(() => { if (ctx.get('webServer') !== undefined) print() }, () => {})
+    }
   }
 }
