@@ -1,11 +1,11 @@
 /** 栅栏集成：隧道提供的动态域名作为 trustedHosts 条目的放行/拒绝证明。 */
 
 import { request } from 'node:http'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import WebServer from '@deepseek-ai/dsh-host-webserver'
 import { apply as mountConnection } from '@deepseek-ai/dsh-client-connection'
@@ -14,17 +14,16 @@ import { apply as mountTunnel } from '../src/index.ts'
 const FAKE_BIN = fileURLToPath(new URL('./fake-cloudflared.mjs', import.meta.url))
 const TUNNEL_HOST = 'fixture-host-7f3k.trycloudflare.com'
 
-let ctx: Context
+let ctx: Context | undefined
 let workdir: string
 
-beforeEach(() => {
-  workdir = mkdtempSync(join(tmpdir(), 'dsh-host-tunnel-fence-'))
-  process.env.DSH_TUNNEL_BIN = FAKE_BIN
-  process.env.DSH_TUNNEL_FAKE_MODE = 'normal'
-  process.env.DSH_TUNNEL_FAKE_PIDFILE = join(workdir, 'pid')
+afterAll(async () => {
+  delete process.env.DSH_TUNNEL_BIN
+  delete process.env.DSH_TUNNEL_FAKE_MODE
+  delete process.env.DSH_TUNNEL_FAKE_PIDFILE
+  await ctx?.fiber.dispose()
+  if (workdir !== undefined) rmSync(workdir, { recursive: true, force: true })
 })
-
-afterAll(async () => { await ctx?.fiber.dispose() })
 
 function get(path: string, host: string): Promise<number> {
   const port = ctx.get('webServer')!.port
@@ -39,6 +38,10 @@ function get(path: string, host: string): Promise<number> {
 }
 
 beforeAll(async () => {
+  workdir = mkdtempSync(join(tmpdir(), 'dsh-host-tunnel-fence-'))
+  process.env.DSH_TUNNEL_BIN = FAKE_BIN
+  process.env.DSH_TUNNEL_FAKE_MODE = 'normal'
+  process.env.DSH_TUNNEL_FAKE_PIDFILE = join(workdir, 'pid')
   ctx = new Context()
   ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 })
   await vi.waitFor(() => {
