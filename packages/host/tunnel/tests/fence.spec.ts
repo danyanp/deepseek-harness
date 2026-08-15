@@ -26,7 +26,7 @@ afterAll(async () => {
 })
 
 function get(path: string, host: string): Promise<number> {
-  const port = ctx.get('webServer')!.port
+  const port = ctx!.get('webServer')!.port
   return new Promise((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port, path, method: 'GET', headers: { host } }, (res) => {
       res.resume()
@@ -45,7 +45,7 @@ beforeAll(async () => {
   ctx = new Context()
   ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 })
   await vi.waitFor(() => {
-    if (ctx.get('webServer') === undefined) throw new Error('webServer not ready')
+    if (ctx!.get('webServer') === undefined) throw new Error('webServer not ready')
   })
   await mountTunnel(ctx, { backend: 'cloudflared', binary: FAKE_BIN, printUrl: false })
   // 叠加层表达式的等价手写形态：trustedHosts 拼接 ctx.tunnel.host。
