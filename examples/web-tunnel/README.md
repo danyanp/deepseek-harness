@@ -6,6 +6,8 @@ Opt-in remote access for `dsh --profile web`: mount this patch overlay to dial a
 
 ## Run
 
+A packaged (non-source) install must first add the plugin to the profile — `dsh plugin --profile web add @deepseek-ai/dsh-host-tunnel`; a source checkout already resolves it.
+
 ```sh
 cloudflared --version            # binary must be on PATH (or set DSH_TUNNEL_BIN)
 dsh --profile web --patch examples/web-tunnel/cordis.yml

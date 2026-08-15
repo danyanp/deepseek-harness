@@ -514,6 +514,22 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Plain node:http carrier: named-route registry, index transform taps, and the static dist fallback; web-transport plugins register their own routes.',
   },
   {
+    key: 'connection',
+    pkg: 'connection',
+    title: 'Host /api RPC bridge',
+    mode: 'core',
+    consumers: [],
+    note: 'Browser-to-host HTTP carrier: the /api fetch handler and downlink upgrades behind the trust fence; client-face plugins call through the client connection transport, outside this host graph.',
+  },
+  {
+    key: 'tunnel',
+    pkg: 'tunnel',
+    title: 'Cloudflared quick-tunnel facts',
+    mode: 'core',
+    consumers: [],
+    note: 'One-shot public-host facts from a raced cloudflared quick tunnel; the web-tunnel overlay restates the connection row to concatenate the host into trustedHosts at composition.',
+  },
+  {
     key: 'clientModules',
     pkg: 'modules',
     title: 'Client plugin graph host',

@@ -54,6 +54,22 @@ interface Config {
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — this section is byte-identical in both language sides of the page. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
 
+<a id="ctxconnection--hostconnectionhandle"></a>
+
+### `ctx.connection` — `HostConnectionHandle`
+
+Host `ctx.connection` shape consumed by transport-independent adapters.
+
+Source: [`packages/client/connection/src/rpc.ts:56`](../../packages/client/connection/src/rpc.ts)
+
+<a id="ctxtunnel--tunnelfacts"></a>
+
+### `ctx.tunnel` — `TunnelFacts`
+
+Startup facts about one established tunnel.
+
+Source: [`packages/host/tunnel/src/index.ts:49`](../../packages/host/tunnel/src/index.ts)
+
 <a id="ctxwebserver--webserver"></a>
 
 ### `ctx.webServer` — `WebServer`

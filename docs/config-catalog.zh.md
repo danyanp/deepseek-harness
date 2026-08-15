@@ -787,6 +787,28 @@ export interface Config {
 
 来源：[`packages/host/frontend-static/src/index.ts:28`](../packages/host/frontend-static/src/index.ts)
 
+<a id="deepseek-aidsh-host-tunnel"></a>
+
+## `@deepseek-ai/dsh-host-tunnel`
+
+需要：`webServer`
+
+```ts config-catalog
+/** Plugin config (v1 single backend; frpc extends this into a union). */
+export interface TunnelConfig {
+  /** Tunnel client to run; v1 accepts only the cloudflared quick tunnel. */
+  backend: 'cloudflared'
+  /** Executable to spawn; resolved from PATH by default. */
+  binary?: string
+  /** Establishment deadline in ms. Default 30 s. */
+  startupTimeoutMs?: number
+  /** Whether to print the `dsh tunnel:` URL line. Default true. */
+  printUrl?: boolean
+}
+```
+
+来源：[`packages/host/tunnel/src/index.ts:30`](../packages/host/tunnel/src/index.ts)
+
 <a id="deepseek-aidsh-host-webserver"></a>
 
 ## `@deepseek-ai/dsh-host-webserver`

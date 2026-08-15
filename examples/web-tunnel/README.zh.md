@@ -6,6 +6,8 @@
 
 ## 运行
 
+打包（非源码）安装需先把插件加入 profile——`dsh plugin --profile web add @deepseek-ai/dsh-host-tunnel`；源码检出已能直接解析。
+
 ```sh
 cloudflared --version            # binary must be on PATH (or set DSH_TUNNEL_BIN)
 dsh --profile web --patch examples/web-tunnel/cordis.yml
