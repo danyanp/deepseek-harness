@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-08-15-host-tunnel-quick-tunnel.md
-2026-08-15-host-tunnel-quick-tunnel.md: 4f0e7bb68a94709a9a79d8cf62f8eab58b95a21c
-2026-08-15-host-tunnel-quick-tunnel.zh.md: 15a2dc81036b42d44056c552b815d8ce83c9a366
+2026-08-15-host-tunnel-quick-tunnel.md: 5a44dd2e6843bbfc8ffd836c2688047da8eb9c00
+2026-08-15-host-tunnel-quick-tunnel.zh.md: f067894665fb04b6e9fb740bd6172f9287dc3819

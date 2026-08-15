@@ -1,0 +1,18 @@
+# Opt-in remote access over the deployment's own frp: frpc must already
+# forward one public TCP port to this machine's webServer port (here the
+# proxy maps <public>:38523 → 127.0.0.1:8523, so dsh binds --port 8523).
+# The plugin never spawns frpc — it resolves DSH_TUNNEL_FRP_HOST into tunnel
+# facts and fails loud when that authority is unreachable. Plain HTTP rides
+# the frps TCP proxy: front it with TLS (nginx/caddy) for confidentiality.
+- insert:
+    - id: tunnel
+      name: '@deepseek-ai/dsh-host-tunnel'
+      config:
+        backend: frpc
+        publicHost: !!js process.env.DSH_TUNNEL_FRP_HOST ?? '47.102.198.140:38523'
+
+# 与 cloudflared 叠加层同构：隧道权威拼进 /api 信任栅栏。
+- id: connection
+  inject: [webRuntime, tunnel]
+  config:
+    trustedHosts: !!js "[...ctx.webRuntime.trustedHosts, ctx.tunnel.host]"
