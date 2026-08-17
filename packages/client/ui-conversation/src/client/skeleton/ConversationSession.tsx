@@ -7,6 +7,7 @@ import type {
   ConversationSessionHeaderSlotProps, ConversationSessionSlotProps,
 } from '../contract/slots.ts'
 import type { ViewTab } from '../contract/views.ts'
+import { HeaderMoreMenu, type MenuViewRow } from './HeaderMoreMenu.tsx'
 import css from './ConversationRoot.module.css'
 
 /** Full props composed from the strict session body contract. */
@@ -49,12 +50,16 @@ function equalBreadcrumbs(left: readonly Breadcrumb[], right: readonly Breadcrum
   return left.length === right.length
     && left.every((item, index) => {
       const other = right.at(index)
-      return other !== undefined && item.id === other.id && item.displayTitle === other.displayTitle
+      return other !== undefined && other.id === item.id && other.displayTitle === item.displayTitle
     })
 }
 
 /**
  * Renders Session header chrome above the resident conversation scrollport.
+ * Mobile (the frame carries `data-mobile`): one 40px three-zone row —
+ * navigation trigger | centered ellipsized title | view menu — with the
+ * action/utilities row and the tab strip collapsed away. Wide columns keep
+ * the two-row title + tabs chrome unchanged.
  * @param props - Strict Session store, view ledger, navigation, render, and locale shares.
  * @returns the hidden blank-session header or visible title and tabs.
  */
@@ -70,6 +75,16 @@ export function ConversationSessionHeader({
   const composerPhase = useSession(s => s.composerPhase)
   const blank = useSession(s => s.blank)
   const hideChrome = blank && composerPhase === 'blank'
+
+  // Menu rows are pure data over the ledger + store: activation writes the
+  // same view field the tab strip writes, so switching rides one source.
+  const menuRows: MenuViewRow[] = tabs.map(tab => ({
+    key: tab.id,
+    label: tab.label,
+    icon: tab.id === DEFAULT_VIEW_ID ? 'chat' : 'traj',
+    selected: tab.id === active?.id,
+    activate: () => { actions.setView(tab.id) },
+  }))
 
   return (
     <header
@@ -107,6 +122,9 @@ export function ConversationSessionHeader({
               {renderSlot('conversation.session.header.utilities', {})}
             </div>
           </div>
+          {tabs.length > 1 && (
+            <HeaderMoreMenu rows={menuRows} label={t('header.views.label')} groupLabel={t('header.views.group')} />
+          )}
           {tabs.length > 1 && (
             <div className={css.tabs} role="tablist">
               {tabs.map(viewTab => (

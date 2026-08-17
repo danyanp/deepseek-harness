@@ -6,14 +6,19 @@
  * renders HERE with live parameters from the concession solve, and the
  * session-aware occupants render in fixed column positions; strict entries
  * gate themselves on current-session availability while session-maybe
- * entries retain identity. Pure component: everything arrives
- * through the three framework shares — zero cordis or framework imports,
- * zero self-made hooks.
+ * entries retain identity. In mobile mode (viewport width at or below
+ * MOBILE_VIEWPORT_MAX, or height at/below MOBILE_LANDSCAPE_HEIGHT_MAX —
+ * phones held sideways): no rail and no drag handles — the center column is
+ * full-bleed, the sidebar renders as a transform-slid overlay drawer behind
+ * the conversation header's navigation seat (scrim-dismissed, auto-closed on
+ * navigation), and details renders as a full-screen sheet. Pure component:
+ * everything arrives through the framework shares — zero cordis or framework
+ * imports, zero self-made hooks.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { PropsRenderSlots, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
-import { computeColumns, SIDEBAR_AUTO_COLLAPSE, SIDEBAR_DEFAULT } from './columns.ts'
+import { computeColumns, MOBILE_LANDSCAPE_HEIGHT_MAX, MOBILE_VIEWPORT_MAX, SIDEBAR_AUTO_COLLAPSE, SIDEBAR_COLLAPSED, SIDEBAR_DEFAULT } from './columns.ts'
 import type { createLayoutStore } from './stores.ts'
 import css from './AppFrame.module.css'
 
@@ -97,6 +102,9 @@ export function AppFrame({
   })
   const frameRef = useRef<HTMLDivElement | null>(null)
   const [viewport, setViewport] = useState(() => window.innerWidth)
+  // Landscape phones: the frame is wide but short; the mobile mode decision
+  // reads both box dimensions off the same resize observer.
+  const [frameHeight, setFrameHeight] = useState(() => window.innerHeight)
 
   const lastSession = useRef(detailsSession)
   useLayoutEffect(() => {
@@ -116,8 +124,10 @@ export function AppFrame({
     const observer = new ResizeObserver(() => {
       raf ??= requestAnimationFrame(() => {
         raf = null
-        const width = el.getBoundingClientRect().width
+        const rect = el.getBoundingClientRect()
+        const width = rect.width
         if (width > 0) setViewport(width)
+        if (rect.height > 0) setFrameHeight(rect.height)
       })
     })
     observer.observe(el)
@@ -143,6 +153,32 @@ export function AppFrame({
   const colsRef = useRef(cols)
   colsRef.current = cols
 
+  // Mobile mode (viewport width at/below MOBILE_VIEWPORT_MAX — phones held
+  // tall — or height at/below MOBILE_LANDSCAPE_HEIGHT_MAX — phones held
+  // sideways): the center column is full-bleed (all three tracks pin to
+  // zero-width side columns), the sidebar renders as a transform-slid
+  // overlay drawer opened from the conversation header's navigation seat,
+  // and details as a full-screen sheet. The solver's clamped preference
+  // still feeds the drawer's width; the drawer keeps at least
+  // SIDEBAR_COLLAPSED of scrim for dismissal.
+  const mobile = viewport <= MOBILE_VIEWPORT_MAX || frameHeight <= MOBILE_LANDSCAPE_HEIGHT_MAX
+  const drawerOpen = mobile && panels.narrowExpanded
+  const mobileDetailsOpen = mobile && panels.details > 0 && detailsSession !== undefined
+  const drawerWidth = Math.max(SIDEBAR_COLLAPSED, Math.min(cols.sidebar, viewport - SIDEBAR_COLLAPSED))
+  const sidebarWidth = mobile ? (drawerOpen ? drawerWidth : SIDEBAR_COLLAPSED) : cols.sidebar
+  const detailsOpen = mobile ? mobileDetailsOpen : cols.details > 0
+
+  // The raw current-session id drives the drawer's navigation close: unlike
+  // detailsSession it also moves when the target is a blank session.
+  const currentSession = useSessions(s => s.current)
+  const lastCurrent = useRef(currentSession)
+  useEffect(() => {
+    if (lastCurrent.current !== undefined && lastCurrent.current !== currentSession && drawerOpen) {
+      actions.setNarrowExpanded(false)
+    }
+    lastCurrent.current = currentSession
+  }, [actions, currentSession, drawerOpen])
+
   // The drag base is the rendered width captured at drag start (grabbing a
   // concession-clamped panel must not jump back to the stored preference);
   // it stays frozen for the whole gesture so dx deltas do not compound.
@@ -160,16 +196,34 @@ export function AppFrame({
   const onDetailsDrag = useCallback((dx: number) => {
     actions.setDetails(detailsBase.current - dx)
   }, [actions])
+  const onBackdropClick = useCallback(() => { actions.setNarrowExpanded(false) }, [actions])
 
   return (
     <div
       ref={frameRef}
       className={css.frame}
-      style={{ gridTemplateColumns: `${cols.sidebar}px minmax(0, 1fr) ${cols.details}px` }}
+      style={{
+        gridTemplateColumns: mobile
+          ? '0px minmax(0, 1fr) 0px'
+          : `${cols.sidebar}px minmax(0, 1fr) ${cols.details}px`,
+        // The mobile drawer's fixed column reads its width here (one source:
+        // the TS constant, not a CSS twin). Wide mode leaves it unset.
+        ...(mobile ? { '--dsh-sidebar-col-width': `${sidebarWidth}px` } as CSSProperties : {}),
+      }}
       data-sidebar-collapsed={sidebarCollapsed || undefined}
-      data-details-collapsed={cols.details === 0 || undefined}
+      data-details-collapsed={!detailsOpen || undefined}
       data-dragging={dragging || undefined}
+      data-mobile={mobile || undefined}
+      data-mobile-drawer={drawerOpen || undefined}
+      data-mobile-details={mobileDetailsOpen || undefined}
     >
+      {/* Drawer dismiss scrim (mobile only): same mask recipe as the settings
+          overlay. The details sheet covers it fully and carries its own close
+          control, so the scrim serves the drawer alone. The drawer's opening
+          control lives in the conversation header (conversation.nav seat). */}
+      {drawerOpen && (
+        <div className={css.mobileBackdrop} aria-hidden="true" onClick={onBackdropClick} />
+      )}
       <div className={css.sidebarCol}>
         {/* Render-site slot call with live concession output: a closed
             sidebar keeps the mounted slot at the compact-rail width, and the
@@ -178,7 +232,7 @@ export function AppFrame({
             renders the rail UI too). */}
         {renderSlot('sidebar', {
           collapsed: sidebarCollapsed,
-          width: cols.sidebar,
+          width: sidebarWidth,
         })}
       </div>
       <>
@@ -193,9 +247,11 @@ export function AppFrame({
       <div className={css.overlayLayer} data-shell-overlay>
         {renderSlot('shell.overlay', {})}
       </div>
-      {/* The collapsed rail is fixed-width: no resize handle while closed. */}
-      {!sidebarCollapsed && <DragHandle side="sidebar" left={cols.sidebar} onStart={onSidebarStart} onDrag={onSidebarDrag} onEnd={onDragEnd} />}
-      {cols.details > 0 && <DragHandle side="details" left={viewport - cols.details} onStart={onDetailsStart} onDrag={onDetailsDrag} onEnd={onDragEnd} />}
+      {/* The collapsed rail is fixed-width: no resize handle while closed.
+          Mobile has no resizable tracks at all: the drawer overlays and the
+          details sheet is full-screen. */}
+      {!mobile && !sidebarCollapsed && <DragHandle side="sidebar" left={cols.sidebar} onStart={onSidebarStart} onDrag={onSidebarDrag} onEnd={onDragEnd} />}
+      {!mobile && cols.details > 0 && <DragHandle side="details" left={viewport - cols.details} onStart={onDetailsStart} onDrag={onDetailsDrag} onEnd={onDragEnd} />}
     </div>
   )
 }

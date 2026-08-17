@@ -74,6 +74,23 @@ describe('createLayoutStore', () => {
     expect(store.getSnapshot().narrowExpanded).toBe(false)
   })
 
+  it('setNarrowExpanded writes the override directly without toggling through open', () => {
+    const { store, actions } = createLayoutStore().create()
+    actions.setNarrow(true)
+    actions.setNarrowExpanded(true)
+    expect(store.getSnapshot().narrowExpanded).toBe(true)
+    // Idempotent close: the mobile drawer's navigation close may fire repeatedly.
+    actions.setNarrowExpanded(false)
+    actions.setNarrowExpanded(false)
+    expect(store.getSnapshot().narrowExpanded).toBe(false)
+    // A write while wide is inert: setNarrow drops the override on every
+    // crossing, so a stale value cannot survive into the narrow regime.
+    actions.setNarrow(false)
+    actions.setNarrowExpanded(true)
+    actions.setNarrow(true)
+    expect(store.getSnapshot()).toMatchObject({ narrow: true, narrowExpanded: false })
+  })
+
   it('openDetails uses the contract default, preserves an open width, and closeDetails zeroes', () => {
     const { store, actions } = createLayoutStore().create()
     actions.openDetails()

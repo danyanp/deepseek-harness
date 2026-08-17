@@ -25,6 +25,7 @@ import type { ComposerBlock } from './input/blocks.ts'
 import { InputHub } from './input/hub.ts'
 import { ComposerSubmissionPolicy } from './input/submission-policy.ts'
 import { InputBar } from './skeleton/InputBar.tsx'
+import { NavTrigger, type NavTriggerInjected } from './skeleton/NavTrigger.tsx'
 import { EnterBehaviorRow } from './settings/EnterBehaviorRow.tsx'
 import type { EnterBehaviorRowInjected } from './settings/EnterBehaviorRow.tsx'
 import { ChatView } from './chat/ChatView.tsx'
@@ -199,6 +200,7 @@ export function apply(ctx: Context): void {
     children: {
       'conversation.session': { kind: 'single', scope: 'session' },
       'conversation.session.header': { kind: 'single', scope: 'session' },
+      'conversation.nav': { kind: 'single', scope: 'session-maybe' },
       'conversation.composer': { kind: 'chain', scope: 'session' },
       'conversation.composer.bar': { kind: 'single', scope: 'session-maybe' },
       'conversation.input.overlay': { kind: 'list', scope: 'session' },
@@ -267,6 +269,18 @@ export function apply(ctx: Context): void {
       open: (id) => { sessions.open(id) },
     }),
   }, ConversationSessionHeader)
+
+  // Mobile navigation trigger: the drawer toggle as an inline header/hero
+  // control. The seat is declared by the conversation root above; layout
+  // owns the drawer, this package owns the chrome that opens it.
+  ctx.effect(
+    () => ctx.slots.register({
+      name: 'conversation.nav',
+      locale: NS,
+      inject: (): NavTriggerInjected => ({ toggleSidebar: () => { layout.toggleSidebar() } }),
+    }, NavTrigger),
+    'ui-conversation: navigation trigger registration',
+  )
 
   // The default composer body: its own single slot inside the composer
   // chain's fallback. Public machine surface arrives via the

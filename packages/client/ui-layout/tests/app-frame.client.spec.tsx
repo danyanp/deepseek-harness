@@ -328,6 +328,121 @@ describe('AppFrame — narrow-viewport auto-collapse', () => {
   })
 })
 
+describe('AppFrame — mobile frame mode', () => {
+  it('pins the side tracks to zero with a full-bleed center, no rail, no drag handles', () => {
+    frameWidth = 390
+    const { frame, slotCalls } = mountFrame()
+    expect(tracks(frame)).toEqual([0, 0])
+    expect(frame.hasAttribute('data-mobile')).toBe(true)
+    expect(frame.hasAttribute('data-mobile-drawer')).toBe(false)
+    expect(frame.querySelectorAll('[class*="handle"]')).toHaveLength(0)
+    // Hidden drawer keeps the rail owner posture until it opens.
+    expect(slotCalls.filter(c => c.key === 'sidebar').at(-1)!.props)
+      .toEqual({ collapsed: true, width: SIDEBAR_COLLAPSED })
+  })
+
+  it('renders no navigation chrome itself (the trigger lives in the conversation header seat)', () => {
+    frameWidth = 390
+    const { frame, instance } = mountFrame()
+    expect(frame.querySelector('button[class*="mobileNavSeat"]')).toBeNull()
+    // The drawer opens through the store action the conversation nav seat calls.
+    act(() => { instance.actions.toggleSidebar() })
+    expect(frame.hasAttribute('data-mobile-drawer')).toBe(true)
+    act(() => { instance.actions.toggleSidebar() })
+    expect(frame.hasAttribute('data-mobile-drawer')).toBe(false)
+  })
+
+  it('the drawer opens as an overlay: wide owner props, tracks unchanged, backdrop present', () => {
+    frameWidth = 390
+    const { frame, instance, slotCalls } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    expect(tracks(frame)).toEqual([0, 0]) // center never squeezes
+    expect(frame.hasAttribute('data-mobile-drawer')).toBe(true)
+    expect(slotCalls.filter(c => c.key === 'sidebar').at(-1)!.props).toEqual({ collapsed: false, width: 280 })
+    expect(frame.querySelector('[class*="mobileBackdrop"]')).toBeTruthy()
+  })
+
+  it('the drawer caps at the viewport minus the scrim minimum', () => {
+    frameWidth = 300 // 300 - 56 = 244 < the 280 default
+    const { frame, instance, slotCalls } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    expect(slotCalls.filter(c => c.key === 'sidebar').at(-1)!.props).toEqual({ collapsed: false, width: 244 })
+    expect(tracks(frame)).toEqual([0, 0])
+  })
+
+  it('backdrop click closes the drawer', () => {
+    frameWidth = 390
+    const { frame, instance } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    const backdrop = frame.querySelector('[class*="mobileBackdrop"]')!
+    act(() => { backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(frame.hasAttribute('data-mobile-drawer')).toBe(false)
+    expect(frame.querySelector('[class*="mobileBackdrop"]')).toBeNull()
+    expect(instance.getSnapshot().narrowExpanded).toBe(false)
+  })
+
+  it('navigating to another session closes the drawer; the first session materializing does not', () => {
+    frameWidth = 390
+    const { frame, instance, rerenderFrame } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    selectedSession.current = 's-other' as SessionId
+    act(() => { rerenderFrame() })
+    expect(frame.hasAttribute('data-mobile-drawer')).toBe(false)
+
+    act(() => { instance.actions.toggleSidebar() })
+    selectedSession.current = 's-blank' as SessionId // blank target: raw id moved
+    selectedSessionBlank.current = true
+    act(() => { rerenderFrame() })
+    expect(frame.hasAttribute('data-mobile-drawer')).toBe(false)
+
+    selectedSession.current = undefined
+    act(() => { rerenderFrame() })
+    act(() => { instance.actions.toggleSidebar() })
+    selectedSession.current = 's-first' as SessionId // first materialization: stays open
+    act(() => { rerenderFrame() })
+    expect(frame.hasAttribute('data-mobile-drawer')).toBe(true)
+  })
+
+  it('details renders as a full-screen overlay: open preference flags it, tracks stay pinned', () => {
+    frameWidth = 390
+    const { frame, instance, getByTestId } = mountFrame()
+    act(() => { instance.actions.openDetails() })
+    expect(tracks(frame)).toEqual([0, 0])
+    expect(frame.hasAttribute('data-mobile-details')).toBe(true)
+    expect(frame.hasAttribute('data-details-collapsed')).toBe(false)
+    expect(getByTestId('details-content')).toBeTruthy() // subtree stays mounted
+    act(() => { instance.actions.closeDetails() })
+    expect(frame.hasAttribute('data-mobile-details')).toBe(false)
+    expect(frame.hasAttribute('data-details-collapsed')).toBe(true)
+  })
+
+  it('details without a current session flags closed even with an open preference', () => {
+    selectedSession.current = undefined
+    frameWidth = 390
+    const { frame, instance } = mountFrame()
+    act(() => { instance.actions.openDetails() })
+    expect(frame.hasAttribute('data-mobile-details')).toBe(false)
+    expect(frame.hasAttribute('data-details-collapsed')).toBe(true)
+  })
+
+  it('crossing into mobile pins the tracks; crossing back restores the solver layout', () => {
+    frameWidth = 1400 // exactly fits 400 + 360 + CENTER_MIN
+    const { frame, instance } = mountFrame()
+    act(() => { instance.actions.setSidebar(400) })
+    act(() => { instance.actions.openDetails() })
+    expect(tracks(frame)).toEqual([400, 360])
+    frameWidth = 390
+    act(() => { fireResize?.(); vi.advanceTimersByTime(20) })
+    expect(tracks(frame)).toEqual([0, 0])
+    expect(frame.hasAttribute('data-mobile')).toBe(true)
+    expect(frame.hasAttribute('data-mobile-details')).toBe(true) // preference survives as the sheet
+    frameWidth = 1400
+    act(() => { fireResize?.(); vi.advanceTimersByTime(20) })
+    expect(tracks(frame)).toEqual([400, 360])
+    expect(frame.hasAttribute('data-mobile')).toBe(false)
+  })
+})
+
 describe('AppFrame — guard branches', () => {
   it('pointer moves without capture are ignored (no width write)', () => {
     const { frame, instance } = mountFrame()

@@ -31,6 +31,16 @@ export const SIDEBAR_COLLAPSED = 56
  * LG breakpoint); a manual toggle below it re-expands over the squeezed center
  * (stores.ts narrowExpanded). */
 export const SIDEBAR_AUTO_COLLAPSE = 1024
+/** Viewport width at or below which the frame enters mobile mode (deepsuite MD
+ * breakpoint minus one): the side tracks pin to zero, the sidebar becomes an
+ * overlay drawer, and details becomes a full-screen sheet instead of squeezing
+ * the center column. Consumed by AppFrame like SIDEBAR_AUTO_COLLAPSE; the
+ * solver itself stays breakpoint-free. */
+export const MOBILE_VIEWPORT_MAX = 767
+/** Frame height at or below which the frame enters mobile mode regardless of
+ * width: a phone held sideways is wide but short, and the desktop
+ * three-column chrome would eat the visible area. */
+export const MOBILE_LANDSCAPE_HEIGHT_MAX = 500
 /** Details drag clamp floor. */
 export const DETAILS_MIN = 300
 /** Details drag clamp ceiling. */

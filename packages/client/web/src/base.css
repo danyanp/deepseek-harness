@@ -15,6 +15,16 @@ body,
   margin: 0;
 }
 
+/* Mobile browsers: the layout viewport (100%) is the largest-possible view,
+   so the composer can sit behind the URL bar. The dynamic viewport tracks
+   the current browser UI instead — the app fills exactly what is visible.
+   The 100% line above stays as the pre-dvh fallback. */
+@supports (height: 100dvh) {
+  html {
+    height: 100dvh;
+  }
+}
+
 body {
   font-family: var(--dsw-font-family);
   /* Grayscale antialiasing over subpixel rendering: WebKit/Blink and the

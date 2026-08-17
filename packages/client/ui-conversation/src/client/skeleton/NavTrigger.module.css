@@ -1,0 +1,20 @@
+/* Mobile navigation trigger: inline grid-cell button (the header's first
+   zone or the hero row's only child). 40px square to clear the touch floor
+   with the header's 8px column gaps. */
+
+.trigger {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+}
+
+.trigger:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}

@@ -656,9 +656,12 @@ describe('web e2e: long Chat scroll contract', () => {
 
       await world.page.getByRole('tab', { name: 'Trajectory', exact: true }).click()
       await world.page.getByLabel('Trajectory timeline').waitFor({ timeout: 30_000 })
-      await world.page.setViewportSize({ width: 700, height: 900 })
+      await world.page.setViewportSize({ width: 800, height: 900 })
       // The narrow breakpoint auto-collapses the sidebar. Re-open it because
-      // this scenario switches sessions while pinning the narrow Chat scroll owner.
+      // this scenario switches sessions while pinning the narrow Chat scroll
+      // owner. 800 stays above the mobile frame mode: below it an expanded
+      // sidebar is a covering drawer, not the in-flow squeeze this exercises
+      // (mobile-layout.e2e.ts owns that regime).
       await world.page.getByRole('button', { name: 'Open sidebar', exact: true }).click()
       await world.page.getByRole('tab', { name: 'Chat', exact: true }).click()
       await nextPaint(world.page)

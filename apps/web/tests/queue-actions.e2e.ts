@@ -112,6 +112,11 @@ describe('web e2e: queue row actions', () => {
     ).toBe(2)
 
     await page.setViewportSize({ width: 640, height: 1000 })
+    // Entering the mobile frame mode re-pins the grid tracks through the
+    // frame's ResizeObserver → React commit; measuring before that commit
+    // reads the pre-resize containing block. Wait for the mode to land
+    // (composer-tab-geometry's settle-wait pattern).
+    await expect.poll(() => page.locator('[class*="frame"]').first().getAttribute('data-mobile')).toBe('true')
     const queueBox = await page.locator('[data-queue-dock]').boundingBox()
     const composerBox = await page.locator('[data-composer-card]').boundingBox()
     expect(queueBox).not.toBeNull()
@@ -244,8 +249,13 @@ describe('web e2e: queue row actions', () => {
     }
     await expectAlignedContextPanels()
     await page.setViewportSize({ width: 640, height: 1000 })
+    // Wait both frame-mode transitions out (ResizeObserver → React commit)
+    // before measuring: an immediate read catches the pre-commit containing
+    // block, and under suite load that window widens.
+    await expect.poll(() => page.locator('[class*="frame"]').first().getAttribute('data-mobile')).toBe('true')
     await expectAlignedContextPanels()
     await page.setViewportSize({ width: 1680, height: 1000 })
+    await expect.poll(() => page.locator('[class*="frame"]').first().getAttribute('data-mobile')).toBeNull()
 
     await queueHeader.click()
     const removeButtons = page.getByRole('button', { name: 'Remove queued message' })

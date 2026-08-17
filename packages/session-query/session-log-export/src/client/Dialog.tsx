@@ -16,14 +16,29 @@ export type SessionLogDownloadDialogProps =
   & PropsLocale<typeof NS>
   & InjectFace<SessionLogDownloadDialogInjected>
 
+/** The modal's consumed subset: what any mount site must supply. The
+ * session-scoped registration satisfies it through its full composed props;
+ * the root-scoped sidebar-foot mount supplies the same members from its own
+ * shares (the dialog renders no session-scoped chrome). */
+export interface SessionLogDownloadDialogCoreProps {
+  /** Session whose download state the modal reads. */
+  sessionId: SessionId
+  /** Bound controller-state selector hook (the inject hooks compartment). */
+  useSessionLogDownload: InjectFace<SessionLogDownloadDialogInjected>['useSessionLogDownload']
+  /** Close the modal for the session. */
+  dismiss: (sessionId: SessionId) => void
+}
+
 /**
- * Modal shared by the Session Header button and this browser's `/export` command.
- * @param props - Session runtime, bound controller state, actions, and localized copy.
+ * Modal shared by the Session Header button, the sidebar-foot row, and this
+ * browser's `/export` command. The parameter is the consumed subset: the
+ * session-scoped registration's full composed props assign to it, and the
+ * root-scoped foot mount supplies the same members from its own shares.
+ * @param props - bound controller state, the dismiss verb, and localized copy.
  * @returns the modal portal contribution.
  */
-export function SessionLogDownloadDialog({
-  sessionId, useSessionLogDownload, dismiss, t,
-}: SessionLogDownloadDialogProps) {
+export function SessionLogDownloadDialog(props: SessionLogDownloadDialogCoreProps & PropsLocale<typeof NS>) {
+  const { sessionId, useSessionLogDownload, dismiss, t } = props
   const entry = useSessionLogDownload(state => state.bySession[String(sessionId)])
 
   const status = entry?.status

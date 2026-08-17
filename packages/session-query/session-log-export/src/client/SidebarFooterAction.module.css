@@ -1,0 +1,52 @@
+/* Drawer-foot export row: matches the sidebar foot's compact row rhythm
+   (the Settings trigger's 34px row / 36px rail circle). */
+
+.row {
+  /* Desktop keeps the header capsule (its utilities row is visible there);
+     the foot row is the mobile drawer's export entry alone. */
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+}
+
+/* Mobile frame mode only (the drawer's foot). */
+:global([data-mobile]) .row {
+  display: flex;
+}
+
+/* Wide column: the foot's compact 34px row rhythm (Settings trigger pair). */
+.rowWide {
+  width: calc(100% + 8px);
+  height: 34px;
+  margin: 4px -4px 4px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 6px 2px 6px 10px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.row:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.row:disabled {
+  color: var(--dsw-alias-label-dimmed);
+  cursor: wait;
+}
+
+.label {
+  overflow: hidden;
+  white-space: nowrap;
+}

@@ -28,8 +28,16 @@
 .header {
   position: relative;
   flex: none;
-  padding: 12px 28px 0 20px;
+  /* Notched phones (viewport-fit=cover): the title clears the status-bar
+     curve in standalone mode; desktop env() is 0, so max() keeps 12px. */
+  padding: max(12px, env(safe-area-inset-top)) 28px 0 20px;
   border-bottom: 1px solid transparent;
+}
+
+/* Hero-phase navigation row: the mobile trigger's seat while no session
+   header exists. Ordinary flow (hidden outside mobile frame mode). */
+.navRow {
+  display: none;
 }
 
 .header::after {
@@ -201,6 +209,10 @@
   display: flex;
   flex: none;
   flex-direction: column;
+  /* Home-indicator clearance (viewport-fit=cover): the whole chain — input
+     card and takeover panels alike — rides above the gesture area. Desktop
+     env() is 0, so the seat geometry is unchanged there. */
+  padding-bottom: env(safe-area-inset-bottom);
   /* One cap for every scrolling text region a composer seat can hold: the
      InputBar draft (figma Input 75:8208 max 14 lines × 24px line) and the
      takeover panels' bodies top out at the same height, so electing a
@@ -362,4 +374,113 @@
    mounted but invisible so no wrong layout flashes before the phase lands. */
 .root[data-phase='settling'] .composerSeat {
   visibility: hidden;
+}
+
+/* ---- Mobile header (frame carries data-mobile): one three-zone top row —
+   nav trigger | centered ellipsized title | view menu — with the wide
+   action/utilities row and the tab strip collapsed away. The nav seat and
+   menu are the occupants; zones come from the root's grid so the title
+   centers between the fixed side controls. */
+
+/* Blank/settling (no session header): the nav row is the only top chrome,
+   an ordinary row above the centered hero stack. */
+:global([data-mobile]) .root[data-phase='hero'] .navRow,
+:global([data-mobile]) .root[data-phase='settling'] .navRow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: max(8px, env(safe-area-inset-top)) 12px 0 max(12px, env(safe-area-inset-left));
+}
+
+:global([data-mobile]) .root[data-phase='hero'] .navRow:empty,
+:global([data-mobile]) .root[data-phase='settling'] .navRow:empty {
+  display: none;
+}
+
+/* Active: root becomes a two-row grid — nav (40px) beside the header title
+   row, scroll body spanning below. The header keeps its own internal
+   (title | menu) layout; the menu trigger pins the header's right edge. */
+:global([data-mobile]) .root[data-phase='active'] {
+  display: grid;
+  /* 48px side tracks (40px control + 8px breathing) keep the header's title
+     column exactly viewport-centered between the ☰ and ⋯ controls. */
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+:global([data-mobile]) .root[data-phase='active'] .navRow {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1;
+  align-items: center;
+  justify-content: center;
+  /* Match the header's top pad so the trigger centers on the title row. */
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+
+:global([data-mobile]) .root[data-phase='active'] .header {
+  /* Root columns 2..3 (title | ⋯): the title column is bounded by the two
+     48px root side tracks, so its center is the viewport's center. */
+  grid-column: 2 / 4;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  min-height: 40px;
+  padding: max(8px, env(safe-area-inset-top)) 0 0 0;
+}
+
+:global([data-mobile]) .root[data-phase='active'] .header::after {
+  /* Widen the 1px separator over the nav cell so it reads as one rule. */
+  left: -48px;
+}
+
+:global([data-mobile]) .root[data-phase='active'] .scrollBody {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+/* The header's inner wide rows reduce to the centered title: the titleRow
+   wrapper flattens into track 2 (track 1 is the nav-mirroring reserve). */
+:global([data-mobile]) .titleRow {
+  display: block;
+  grid-column: 1;
+  min-width: 0;
+}
+
+:global([data-mobile]) .titleCluster {
+  min-width: 0;
+}
+
+/* Centered, ellipsized title: the current crumb fills the center zone. */
+:global([data-mobile]) .crumbs {
+  flex: 1 1 100%;
+  width: 100%;
+  justify-content: center;
+}
+
+:global([data-mobile]) .crumbSeg {
+  max-width: 100%;
+}
+
+:global([data-mobile]) .crumb {
+  max-width: 100%;
+}
+
+:global([data-mobile]) .crumbCurrent {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 6px 0;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+}
+
+/* Wide-only chrome collapses: actions/utilities ride the desktop row, tabs
+   ride the view menu (HeaderMoreMenu). */
+:global([data-mobile]) .headerActions,
+:global([data-mobile]) .headerUtilities,
+:global([data-mobile]) .tabs {
+  display: none;
 }

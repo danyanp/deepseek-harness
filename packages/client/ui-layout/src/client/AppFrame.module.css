@@ -16,6 +16,15 @@
   transition: none;
 }
 
+/* Mobile tracks are constant (rail + full center) while mobile is active, so
+   the eased track change has no in-mode role — and an animating boundary
+   crossing would serve half-transitioned columns to anything measuring right
+   after a resize. The drawer's motion is the fixed column's own width
+   transition below. */
+.frame[data-mobile] {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .frame {
     transition: none;
@@ -116,4 +125,97 @@
 
 .overlayLayer > * {
   pointer-events: auto;
+}
+
+/* ---- Mobile frame (data-mobile; AppFrame pins the side tracks to zero and
+   the center to full width) ---- The sidebar column is a pure overlay: fixed,
+   slid off-screen by transform while closed. Transform (not width) carries
+   the slide so the drawer content never reflows mid-gesture. Fixed children
+   also escape .frame's overflow clip, which is what layers the drawer above
+   the center column. The drawer's opening control is the conversation
+   header's navigation seat (conversation.nav, ui-conversation). */
+
+.frame[data-mobile] .sidebarCol {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  width: var(--dsh-sidebar-col-width, 280px);
+  max-width: calc(100vw - 56px);
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: var(--dsw-shadow-lv3);
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition:
+    transform var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    visibility 0s var(--ds-transition-duration-slow);
+}
+
+.frame[data-mobile-drawer] .sidebarCol {
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+/* The fixed sidebar and details leave the grid flow in mobile mode, so
+   auto-placement would drop the center column into the zero-width first
+   track. Explicit line placement keeps it in the 1fr middle track. */
+.frame[data-mobile] .centerCol {
+  grid-column: 2;
+}
+
+/* Details as a full-screen sheet: the subtree stays mounted (wide mode's
+   zero-width rule) but hidden, so an open transition has no remount cost and
+   the session store keeps its selection. Visibility (not display) keeps the
+   layout alive for the fade/slide pair; the delayed visibility transition
+   holds the sheet painted until the exit fade completes. */
+.frame[data-mobile] .detailsCol {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--dsw-alias-bg-base);
+  border-left: none;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-sizing: border-box;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    transform var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    visibility 0s var(--ds-transition-duration-slow);
+}
+
+.frame[data-mobile-details] .detailsCol {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+
+/* Drawer dismiss scrim: the settings overlay's mask recipe (mask token +
+   blur). Sits under the drawer (z 40) and the details sheet (z 50); the
+   details sheet covers it fully, so it serves the drawer alone. */
+.mobileBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: var(--dsw-alias-bg-mask-1);
+  backdrop-filter: var(--dsw-mask-blur);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame[data-mobile] .sidebarCol,
+  .frame[data-mobile] .detailsCol {
+    transition: none;
+  }
+
+  .frame[data-mobile] .sidebarCol,
+  .frame[data-mobile] .detailsCol {
+    transform: none;
+  }
 }

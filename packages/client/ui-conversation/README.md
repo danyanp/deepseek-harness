@@ -54,6 +54,10 @@ None, as the conversation UI renders session history and streams in the browser;
 
 None; this package neither assembles nor sends a provider request.
 
+## Mobile Header
+
+Below the frame's mobile breakpoint (`data-mobile` on the frame element), the session header collapses to one row: the `conversation.nav` trigger (root-declared, session-maybe — beside the centered title while active, its own row on the blank hero), the centered ellipsized session title, and the `HeaderMoreMenu` view switcher (the tab strip, actions, and utilities rows hide; view rows carry the same store writes the tabs did). Wide columns keep the two-row title + tabs chrome.
+
 ## Known Limitations and Deferred Work
 
 - **The stats-line fallback fold covers the in-window flow only** — without the `sessionStats` projection (an assembly that does not mount the unit), every figure folds the snapshot's assistant `timing` and tool call/result pairs, so nodes outside the loaded event window (older history) are not counted and the numbers grow per loaded page.

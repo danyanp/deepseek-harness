@@ -44,7 +44,9 @@ describe('Session export Header action', () => {
     expect(button.querySelector('svg')).not.toBeNull()
     fireEvent.click(button)
     await waitFor(() => { expect(b.request).toHaveBeenCalledWith(SID) })
-    expect(await b.view.findByRole('dialog', { name: 'Session download started' })).toBeTruthy()
+    // The result dialog is the frame-overlay registration's (one global
+    // mount), so the capsule renders no dialog of its own here.
+    expect(b.view.queryByRole('dialog')).toBeNull()
   })
 
   it('disables the capsule while either entry path downloads this Session', async () => {

@@ -185,6 +185,13 @@ export function ConversationRoot({
 
   return (
     <div className={css.root} data-phase={phase}>
+      {/* The mobile navigation trigger's one render site: the conversation
+          root owns the seat (single declaration), and mobile CSS seats it —
+          beside the session header's title row while active, or as the hero
+          stack's top row while blank. Hidden entirely on wide columns. */}
+      <div className={css.navRow}>
+        {renderSlot('conversation.nav', { variant: phase === 'active' ? 'header' : 'hero' })}
+      </div>
       {renderSlot('conversation.session.header', {})}
       <div className={css.scrollBody} data-conversation-scroll="">
         {renderSlot('conversation.session', {})}

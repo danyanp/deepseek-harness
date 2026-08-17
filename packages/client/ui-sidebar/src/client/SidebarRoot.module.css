@@ -258,6 +258,10 @@
 
 .footerActions {
   display: flex;
+  /* The list seat stacks one row per entry (the Settings-trigger rhythm).
+     Row direction squeezed every child onto one line: two entries each
+     claiming calc(100% + 8px) pushed the earlier ones out of the column. */
+  flex-direction: column;
 }
 
 .collapsed .footArea {

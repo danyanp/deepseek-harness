@@ -31,6 +31,7 @@ type LayoutActions = {
   setDetails: (draft: LayoutState, px: number) => void
   toggleSidebar: (draft: LayoutState) => void
   setNarrow: (draft: LayoutState, narrow: boolean) => void
+  setNarrowExpanded: (draft: LayoutState, expanded: boolean) => void
   openDetails: (draft: LayoutState) => void
   closeDetails: (draft: LayoutState) => void
 }
@@ -64,6 +65,9 @@ export function createLayoutStore(): EngineStoreHandle<LayoutState, LayoutAction
         d.narrow = narrow
         d.narrowExpanded = false
       },
+      // Programmatic narrow-override write: the mobile drawer closes itself
+      // on navigation (AppFrame), where a toggle would force it open first.
+      setNarrowExpanded: (d, expanded: boolean) => { d.narrowExpanded = expanded },
       openDetails: (d) => { if (d.details === 0) d.details = DETAILS_DEFAULT },
       closeDetails: (d) => { d.details = 0 },
     },

@@ -51,6 +51,14 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      */
     'conversation.session.header': { kind: 'single'; scope: 'session' }
     /**
+     * The mobile navigation trigger seat: one inline control that opens the
+     * sidebar drawer. Session-maybe (mounted across hero/active states) and
+     * rendered at the conversation column's top-left; the shell gates it to
+     * the mobile frame mode, and the occupant (ui-layout's NavTrigger) owns
+     * nothing but the toggle callback and its accessible name.
+     */
+    'conversation.nav': { kind: 'single'; scope: 'session-maybe'; owner: ConversationNavOwnerProps }
+    /**
      * One button in the session header's action row — the additive way to put
      * a per-session control beside the title without replacing the header.
      * Entries render by ascending `order`; negative values are reserved for
@@ -264,6 +272,15 @@ export interface ConversationSessionOwnerProps {
 
 /** Header actions derive their state from the standard session/global kit. */
 export interface ConversationHeaderActionOwnerProps {}
+
+/**
+ * Owner share of the mobile navigation seat: the display posture the two
+ * render sites (session header row vs hero top row) hand the trigger.
+ */
+export interface ConversationNavOwnerProps {
+  /** Where the seat renders: 'header' rides the session title row; 'hero' tops the blank-state stack. */
+  variant: 'header' | 'hero'
+}
 
 /**
  * The input-region slot currency: dock/left/right entries read
@@ -569,6 +586,7 @@ export interface ComposerChainProps {
 export type ConversationSlotProps =
   PropsRuntime<'conversation'> & PropsRenderSlots<
     | 'conversation.session' | 'conversation.session.header'
+    | 'conversation.nav'
     | 'conversation.composer' | 'conversation.composer.bar'
     | 'conversation.input.overlay'
     | 'conversation.input.dock' | 'conversation.composer.dock'

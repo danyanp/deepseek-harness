@@ -54,6 +54,10 @@ Host 带 placement 的 `session/queue` 快照也会携带待处理 steering。Qu
 
 无；该包既不组装也不发送提供方请求。
 
+## 移动端头部
+
+在框架移动断点之下（frame 元素带 `data-mobile`），会话头部收为单行：`conversation.nav` 触发按钮（根声明、session-maybe——活跃时在居中标题旁，空白 hero 时独占一行）、居中省略号的会话标题、以及 `HeaderMoreMenu` 视图切换菜单（标签行/动作行/工具行隐藏；视图菜单项与标签写入同一 store 字段）。宽列保持两行"标题 + 标签"形态。
+
 ## 已知限制与暂缓事项
 
 - **统计行的回退折算只覆盖窗口内消息流**：未组合 `sessionStats` 投影单元的装配中，所有数字由快照的 assistant `timing` 与工具 call/result 配对折算，落在已加载事件窗口之外的节点（更早的历史）不计入，数字随加载页数增长。
