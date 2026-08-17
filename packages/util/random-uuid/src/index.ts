@@ -2,7 +2,12 @@
 
 /**
  * Generate an RFC 4122 version 4 UUID without requiring a secure context.
- * @returns a UUID backed by `crypto.getRandomValues()`, which browsers expose on insecure origins.
+ *
+ * `crypto.randomUUID` is absent on insecure browser origins (plain-HTTP
+ * deployments such as the frpc tunnel backend), while `crypto.getRandomValues`
+ * is available everywhere a `crypto` object exists at all (browsers on both
+ * origin classes, Node ≥ 19 via `globalThis.crypto`).
+ * @returns a UUID backed by `crypto.getRandomValues()`.
  */
 export function randomUuid(): string {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16))
