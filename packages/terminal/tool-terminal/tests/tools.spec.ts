@@ -220,6 +220,7 @@ describe('tool-terminal foreground API', () => {
             exitCode: number | null;
             signal: string | null;
           };
+          prompt?: string;
         })[];
         terminal_open: {
           sessionId: string;
@@ -233,6 +234,7 @@ describe('tool-terminal foreground API', () => {
             exitCode: number | null;
             signal: string | null;
           };
+          prompt?: string;
           motd: string;
         };
         terminal_read: {

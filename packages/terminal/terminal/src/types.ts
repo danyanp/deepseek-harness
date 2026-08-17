@@ -142,12 +142,16 @@ export interface TerminalSessionSnapshot {
   pid?: number
   /** Current top-level process status. */
   status: TerminalSessionStatus
+  /** Controlled prompt text the backend prints at every shell prompt, when it owns one. */
+  prompt?: string
 }
 
 /** Backend-owned live session retained by {@link TerminalSessionService}. */
 export interface TerminalBackendSession {
   /** Initial bounded terminal output returned from `terminal_open`. */
   readonly motd: string
+  /** Controlled prompt printed at every shell prompt and published on snapshots, when the backend owns one. */
+  readonly prompt?: string
   /** Top-level process id when one exists. */
   readonly pid?: number
   /** Start one exclusive send operation. */

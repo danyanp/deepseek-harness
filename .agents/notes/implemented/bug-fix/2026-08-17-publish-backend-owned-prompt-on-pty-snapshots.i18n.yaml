@@ -1,0 +1,6 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob hash of each
+# side as of the last confirmed-consistent state. Both languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/bug-fix/2026-08-17-publish-backend-owned-prompt-on-pty-snapshots.md
+2026-08-17-publish-backend-owned-prompt-on-pty-snapshots.md: 88e85da0a49189a0ad3bb3ca375ab8c2c8b40e11
+2026-08-17-publish-backend-owned-prompt-on-pty-snapshots.zh.md: ed27baf829034d88cfc1327cc607850673cd7f67

@@ -41,6 +41,8 @@ interface TerminalBackend {
 interface TerminalBackendSession {
   /** Initial bounded terminal output returned from `terminal_open`. */
   readonly motd: string
+  /** Controlled prompt printed at every shell prompt and published on snapshots, when the backend owns one. */
+  readonly prompt?: string
   /** Top-level process id when one exists. */
   readonly pid?: number
   /** Start one exclusive send operation. */

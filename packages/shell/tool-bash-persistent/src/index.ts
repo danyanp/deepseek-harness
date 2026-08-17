@@ -15,7 +15,6 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 const TRUNCATED_MESSAGE = '<response clipped><NOTE>To save on context only part of this file has been shown to you. You should retry this tool after you have searched inside the file with `grep -n` in order to find the line numbers of what you are looking for.</NOTE>'
 const LOST_PREFIX_MESSAGE = '<response clipped><NOTE>The beginning of this command output was dropped by the terminal scrollback limit. The following text is the earliest retained output.</NOTE>\n'
 const SHELL_RESET_MESSAGE = 'The persistent bash shell was reset; the next bash call starts from the workspace with a fresh current directory and environment.'
-const SHELL_PROMPT = '__DSH_PERSISTENT_BASH_PROMPT__ '
 const TIMEOUT_CODE = 'PERSISTENT_BASH_TIMEOUT'
 // One page is enough to find a just-emitted completion marker; the full
 // scrollback is assembled only when a command settles or needs partial output.
@@ -47,8 +46,14 @@ interface CapturedOutput {
   exitCode?: number
 }
 
+/** One owner's live shell: its session identity plus the backend-reported controlled prompt. */
+interface PersistentShell {
+  sessionId: TerminalSessionId
+  prompt: string | undefined
+}
+
 interface PersistentShells {
-  get(owner: Agent, signal: AbortSignal): Promise<TerminalSessionId>
+  get(owner: Agent, signal: AbortSignal): Promise<PersistentShell>
   reset(owner: Agent, reason: string): Promise<void>
 }
 
@@ -82,10 +87,10 @@ function wrapCommand(command: string, marker: CommandMarkers): string {
   return `printf '%s\\n' ${quoteForBash(marker.start)}; eval -- ${quoteForBash(command)}; __dsh_persistent_bash_status=$?; printf '%s%s\\n' ${quoteForBash(marker.end)} "$__dsh_persistent_bash_status"`
 }
 
-function stripPrompt(text: string): string {
+function stripPrompt(text: string, prompt: string | undefined): string {
   let result = text.replace(/\r?\n$/, '')
-  while (result.endsWith(SHELL_PROMPT)) {
-    result = result.slice(0, -SHELL_PROMPT.length)
+  while (prompt !== undefined && result.endsWith(prompt)) {
+    result = result.slice(0, -prompt.length)
   }
   return result.endsWith('\n') ? result.slice(0, -1) : result
 }
@@ -93,6 +98,7 @@ function stripPrompt(text: string): string {
 function commandOutput(
   snapshot: RetainedOutput,
   marker: CommandMarkers,
+  prompt: string | undefined,
 ): CapturedOutput | undefined {
   const text = snapshot.text
   const end = text.lastIndexOf(marker.end)
@@ -101,28 +107,30 @@ function commandOutput(
   const startMarker = text.lastIndexOf(marker.start, end)
   const start = startMarker < 0 ? 0 : startMarker + marker.start.length
   return {
-    text: stripPrompt(text.slice(start, end).replace(/^\r?\n/, '')),
+    text: stripPrompt(text.slice(start, end).replace(/^\r?\n/, ''), prompt),
     incomplete: startMarker < 0,
     exitCode: Number(status),
   }
 }
 
-function promptCompleted(result: TerminalSendResult): boolean {
-  return result.viewport.endsWith(SHELL_PROMPT)
-    || result.viewport.endsWith(`${SHELL_PROMPT}\r\n`)
-    || result.viewport.endsWith(`${SHELL_PROMPT}\n`)
+function promptCompleted(result: TerminalSendResult, prompt: string | undefined): boolean {
+  return prompt !== undefined
+    && (result.viewport.endsWith(prompt)
+      || result.viewport.endsWith(`${prompt}\r\n`)
+      || result.viewport.endsWith(`${prompt}\n`))
 }
 
 function partialOutput(
   snapshot: RetainedOutput,
   marker: CommandMarkers,
+  prompt: string | undefined,
   fallback: string,
   fallbackTruncated = false,
 ): CapturedOutput {
   const startMarker = snapshot.text.lastIndexOf(marker.start)
   if (startMarker >= 0) {
     return {
-      text: stripPrompt(snapshot.text.slice(startMarker + marker.start.length).replace(/^\r?\n/, '')),
+      text: stripPrompt(snapshot.text.slice(startMarker + marker.start.length).replace(/^\r?\n/, ''), prompt),
       incomplete: false,
     }
   }
@@ -132,8 +140,9 @@ function partialOutput(
     : fallback.slice(fallbackStart + marker.start.length).replace(/^\r?\n/, '')
   const fallbackEnd = afterStart.lastIndexOf(marker.end)
   const beforeEnd = fallbackEnd < 0 ? afterStart : afterStart.slice(0, fallbackEnd)
+  const unprompted = prompt === undefined ? beforeEnd : beforeEnd.replaceAll(prompt, '')
   return {
-    text: stripPrompt(beforeEnd.replaceAll(SHELL_PROMPT, '')),
+    text: stripPrompt(unprompted, prompt),
     incomplete: fallbackTruncated || fallbackStart < 0,
   }
 }
@@ -198,33 +207,33 @@ function renderShellExitStatus(
 }
 
 function persistentShells(ctx: Context, config: ResolvedConfig): PersistentShells {
-  const pending = new WeakMap<Agent, Promise<TerminalSessionId>>()
-  const live = new Map<Agent, TerminalSessionId>()
-  const creating = new Set<Promise<TerminalSessionId>>()
+  const pending = new WeakMap<Agent, Promise<PersistentShell>>()
+  const live = new Map<Agent, PersistentShell>()
+  const creating = new Set<Promise<PersistentShell>>()
   const ownerCleanupInstalled = new WeakSet<Agent>()
   const lifecycle = new AbortController()
 
-  const close = async (owner: Agent, id: TerminalSessionId, reason: string): Promise<void> => {
-    if (!ctx.terminals.list(owner).some(snapshot => snapshot.sessionId === id)) return
-    await ctx.terminals.kill(owner, id, reason)
+  const close = async (owner: Agent, shell: PersistentShell, reason: string): Promise<void> => {
+    if (!ctx.terminals.list(owner).some(snapshot => snapshot.sessionId === shell.sessionId)) return
+    await ctx.terminals.kill(owner, shell.sessionId, reason)
   }
 
   ctx.effect(() => async () => {
     lifecycle.abort(new Error('tool-bash-persistent disposed during shell creation'))
     await Promise.allSettled([...creating])
-    const closing = [...live].map(async ([owner, id]) => { await close(owner, id, 'tool-bash-persistent disposed') })
+    const closing = [...live].map(async ([owner, shell]) => { await close(owner, shell, 'tool-bash-persistent disposed') })
     await Promise.all(closing)
     live.clear()
   }, 'tool-bash-persistent shell cleanup')
 
   const reset = async (owner: Agent, reason: string): Promise<void> => {
     pending.delete(owner)
-    const id = live.get(owner)
+    const shell = live.get(owner)
     live.delete(owner)
-    if (id !== undefined) await close(owner, id, reason)
+    if (shell !== undefined) await close(owner, shell, reason)
   }
 
-  const get = (owner: Agent, signal: AbortSignal): Promise<TerminalSessionId> => {
+  const get = (owner: Agent, signal: AbortSignal): Promise<PersistentShell> => {
     const existing = pending.get(owner)
     if (existing !== undefined) return existing
     const combinedSignal = AbortSignal.any([signal, lifecycle.signal])
@@ -235,7 +244,8 @@ function persistentShells(ctx: Context, config: ResolvedConfig): PersistentShell
           type: config.backendType,
           ...cwd === undefined ? {} : { cwd },
         }, combinedSignal)
-        live.set(owner, spawned.sessionId)
+        const shell: PersistentShell = { sessionId: spawned.sessionId, prompt: spawned.prompt }
+        live.set(owner, shell)
         if (!ownerCleanupInstalled.has(owner)) {
           ownerCleanupInstalled.add(owner)
           owner.ctx.effect(() => () => {
@@ -243,8 +253,12 @@ function persistentShells(ctx: Context, config: ResolvedConfig): PersistentShell
             live.delete(owner)
           }, 'tool-bash-persistent owner cache cleanup')
         }
+        // Keep the backend-controlled PS1 untouched: the backend's readiness
+        // detection expects its own prompt text, and prompt stripping below
+        // uses the prompt this spawn published. Only disable input echo so
+        // the wrapped command source stays out of the scrollback.
         const setup = ctx.terminals.startSend(owner, spawned.sessionId, {
-          text: `stty -echo; PS1=${quoteForBash(SHELL_PROMPT)}`,
+          text: 'stty -echo',
           submit: true,
           signal: combinedSignal,
         })
@@ -252,7 +266,7 @@ function persistentShells(ctx: Context, config: ResolvedConfig): PersistentShell
         if (result.sessionStatus.kind === 'exited' || result.waitReason === 'timeout') {
           throw new Error('persistent bash shell did not accept initialization')
         }
-        return spawned.sessionId
+        return shell
       } catch (error: unknown) {
         await reset(owner, 'persistent bash initialization failed')
         throw error
@@ -278,7 +292,8 @@ async function executeCommand(
   upstream: AbortSignal,
 ): Promise<string> {
   using commandDeadline = deadline(upstream, config.timeoutMs, TIMEOUT_CODE)
-  const id = await shells.get(owner, commandDeadline.signal)
+  const shell = await shells.get(owner, commandDeadline.signal)
+  const id = shell.sessionId
   const marker = markers()
   const wrapped = wrapCommand(command, marker)
   let first = true
@@ -308,7 +323,7 @@ async function executeCommand(
     if (timedOut !== undefined) {
       const snapshot = retainedScrollback(ctx, owner, id, latest)
       const partial = renderCaptured(
-        partialOutput(snapshot, marker, fallback, fallbackTruncated),
+        partialOutput(snapshot, marker, shell.prompt, fallback, fallbackTruncated),
         config.maxOutputChars,
       )
       await shells.reset(owner, 'persistent bash command timed out')
@@ -324,7 +339,7 @@ async function executeCommand(
       commandDeadline.signal.throwIfAborted()
     }
     if (latest.text.includes(marker.end)) {
-      const complete = commandOutput(retainedScrollback(ctx, owner, id, latest), marker)
+      const complete = commandOutput(retainedScrollback(ctx, owner, id, latest), marker, shell.prompt)
       if (complete !== undefined) return renderCaptured(complete, config.maxOutputChars)
     }
     if (result.sessionStatus.kind === 'exited') {
@@ -332,17 +347,17 @@ async function executeCommand(
       await shells.reset(owner, 'persistent bash shell exited')
       return [
         renderShellExitStatus(
-          renderCaptured(partialOutput(snapshot, marker, fallback, fallbackTruncated), config.maxOutputChars),
+          renderCaptured(partialOutput(snapshot, marker, shell.prompt, fallback, fallbackTruncated), config.maxOutputChars),
           result.sessionStatus.exitCode,
           result.sessionStatus.signal,
         ),
         SHELL_RESET_MESSAGE,
       ].filter(part => part.length > 0).join('\n')
     }
-    if (promptCompleted(result)) {
+    if (promptCompleted(result, shell.prompt)) {
       const snapshot = retainedScrollback(ctx, owner, id, latest)
       return renderCaptured(
-        partialOutput(snapshot, marker, fallback, fallbackTruncated),
+        partialOutput(snapshot, marker, shell.prompt, fallback, fallbackTruncated),
         config.maxOutputChars,
       )
     }

@@ -155,6 +155,7 @@ class LocalSendOperation implements TerminalSendOperation {
 /** Backend session wrapping one provider-owned terminal process. */
 export class LocalPtySession implements TerminalBackendSession {
   motd = ''
+  readonly prompt = CONTROLLED_PROMPT
   readonly pid: number
   private readonly decoder = new TextDecoder()
   private readonly sanitizer: TerminalSanitizer

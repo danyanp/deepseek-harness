@@ -65,22 +65,68 @@ function text(result: { content: { type: string; text?: string }[] }): string {
 
 const suite = process.platform === 'linux' || process.platform === 'darwin' ? describe : describe.skip
 
+async function boot(root: string, backendConfig: string[]): Promise<Context> {
+  const configPath = join(root, 'cordis.yml')
+  await writeFile(configPath, [
+    "- name: '@deepseek-ai/dsh-agent'",
+    "- name: '@deepseek-ai/dsh-system-prompt'",
+    "- name: '@deepseek-ai/dsh-tools'",
+    "- name: '@deepseek-ai/dsh-terminal'",
+    "- name: '@deepseek-ai/dsh-test-sandbox'",
+    "- name: '@deepseek-ai/dsh-sandbox-policy'",
+    '  config:',
+    '    mode: danger-full-access',
+    `    workspaceRoot: ${JSON.stringify(root)}`,
+    "- name: '@deepseek-ai/dsh-subprocess-local'",
+    "- name: '@deepseek-ai/dsh-terminal-bash'",
+    ...backendConfig,
+    "- name: '@deepseek-ai/dsh-tool-bash-persistent'",
+    '  config:',
+    '    timeoutMs: 5000',
+    '',
+  ].join('\n'))
+
+  context = new Context()
+  context.baseUrl = pathToFileURL(root).href + '/'
+  await context.plugin(Loader)
+  context.loader.builtins.include = Include
+  const modules = new Map<string, unknown>([
+    ['@deepseek-ai/dsh-agent', AgentRegistry],
+    ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
+    ['@deepseek-ai/dsh-tools', ToolRuntime],
+    ['@deepseek-ai/dsh-terminal', TerminalSessionService],
+    ['@deepseek-ai/dsh-test-sandbox', PassthroughSandbox],
+    ['@deepseek-ai/dsh-sandbox-policy', SandboxPolicyService],
+    ['@deepseek-ai/dsh-subprocess-local', LocalSubprocessRuntime],
+    ['@deepseek-ai/dsh-terminal-bash', TerminalLocal],
+    ['@deepseek-ai/dsh-tool-bash-persistent', ToolBashPersistent],
+  ])
+  context.loader.internal = {
+    version: 'v2',
+    async import(specifier: string) {
+      if (!modules.has(specifier)) throw new Error(`unexpected Loader import: ${specifier}`)
+      return modules.get(specifier)
+    },
+  } as unknown as NonNullable<typeof context.loader.internal>
+  await context.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
+  await context.loader.await()
+  return context
+}
+
+function executeCall(ctx: Context, owner: Agent, signal: AbortSignal) {
+  return (id: string, command: string) => ctx.tools.execute({
+    signal,
+    callId: CallId(id),
+    name: 'bash',
+    arguments: { command },
+    agent: owner,
+  })
+}
+
 suite('persistent Bash through a real cordis.yml Loader composition', () => {
   it('preserves cwd and environment across calls', async () => {
     root = await mkdtemp(join(tmpdir(), 'dsh-persistent-bash-loader-'))
-    const configPath = join(root, 'cordis.yml')
-    await writeFile(configPath, [
-      "- name: '@deepseek-ai/dsh-agent'",
-      "- name: '@deepseek-ai/dsh-system-prompt'",
-      "- name: '@deepseek-ai/dsh-tools'",
-      "- name: '@deepseek-ai/dsh-terminal'",
-      "- name: '@deepseek-ai/dsh-test-sandbox'",
-      "- name: '@deepseek-ai/dsh-sandbox-policy'",
-      '  config:',
-      '    mode: danger-full-access',
-      `    workspaceRoot: ${JSON.stringify(root)}`,
-      "- name: '@deepseek-ai/dsh-subprocess-local'",
-      "- name: '@deepseek-ai/dsh-terminal-bash'",
+    const ctx = await boot(root, [
       '  config:',
       '    pollIntervalMs: 10',
       '    exactProbeAfterMs: 20',
@@ -89,48 +135,12 @@ suite('persistent Bash through a real cordis.yml Loader composition', () => {
       '    scrollbackLines: 20000',
       '    timeoutMs: 2000',
       '    disposeGraceMs: 500',
-      "- name: '@deepseek-ai/dsh-tool-bash-persistent'",
-      '  config:',
-      '    timeoutMs: 5000',
-      '',
-    ].join('\n'))
-
-    context = new Context()
-    context.baseUrl = pathToFileURL(root).href + '/'
-    await context.plugin(Loader)
-    context.loader.builtins.include = Include
-    const modules = new Map<string, unknown>([
-      ['@deepseek-ai/dsh-agent', AgentRegistry],
-      ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
-      ['@deepseek-ai/dsh-tools', ToolRuntime],
-      ['@deepseek-ai/dsh-terminal', TerminalSessionService],
-      ['@deepseek-ai/dsh-test-sandbox', PassthroughSandbox],
-      ['@deepseek-ai/dsh-sandbox-policy', SandboxPolicyService],
-      ['@deepseek-ai/dsh-subprocess-local', LocalSubprocessRuntime],
-      ['@deepseek-ai/dsh-terminal-bash', TerminalLocal],
-      ['@deepseek-ai/dsh-tool-bash-persistent', ToolBashPersistent],
     ])
-    context.loader.internal = {
-      version: 'v2',
-      async import(specifier: string) {
-        if (!modules.has(specifier)) throw new Error(`unexpected Loader import: ${specifier}`)
-        return modules.get(specifier)
-      },
-    } as unknown as NonNullable<typeof context.loader.internal>
-    await context.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
-    await context.loader.await()
 
-    const owner = agent(context, root)
-    const signal = new AbortController().signal
-    const execute = (id: string, command: string) => context!.tools.execute({
-      signal,
-      callId: CallId(id),
-      name: 'bash',
-      arguments: { command },
-      agent: owner,
-    })
+    const owner = agent(ctx, root)
+    const execute = executeCall(ctx, owner, new AbortController().signal)
 
-    expect(context.tools.schemas().map(schema => schema.name)).toEqual(['bash'])
+    expect(ctx.tools.schemas().map(schema => schema.name)).toEqual(['bash'])
     await execute('state', 'export KEEP=loader; mkdir -p nested; cd nested')
     const observed = text(await execute('observe', 'printf "cwd=%s keep=%s\\n" "$PWD" "$KEEP"'))
     expect(observed).toContain(`cwd=${join(root, 'nested')} keep=loader`)
@@ -157,5 +167,25 @@ suite('persistent Bash through a real cordis.yml Loader composition', () => {
     const exited = text(await execute('exit', 'exit'))
     expect(exited).toContain('next bash call starts from the workspace')
     expect(text(await execute('after-exit', 'printf "%s\\n" "$PWD"'))).toBe(root)
+  }, 20_000)
+
+  it('settles commands through prompt readiness under default idle timing', async () => {
+    root = await mkdtemp(join(tmpdir(), 'dsh-persistent-bash-timing-'))
+    const ctx = await boot(root, [])
+
+    const owner = agent(ctx, root)
+    const execute = executeCall(ctx, owner, new AbortController().signal)
+
+    const startedAt = Date.now()
+    const first = text(await execute('first', 'printf "one\\n"'))
+    const second = text(await execute('second', 'printf "two\\n"'))
+    expect(first).toBe('one')
+    expect(second).toBe('two')
+    expect(first).not.toContain('dsh> ')
+    expect(second).not.toContain('dsh> ')
+    // The prompt-readiness fast path must settle each send well under the
+    // idleSilenceMs+handoffGraceMs silence fallback (3.5s at default timing);
+    // a prompt mismatch regresses the setup send and every command to it.
+    expect(Date.now() - startedAt).toBeLessThan(2_500)
   }, 20_000)
 })

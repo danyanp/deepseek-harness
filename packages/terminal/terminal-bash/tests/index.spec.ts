@@ -335,6 +335,7 @@ describe('BashTerminalBackend startup rollback', () => {
     )
     const session = await backend.spawn(spec(agent(ctx)))
     expect(session.motd).toBe('dsh> ')
+    expect(session.prompt).toBe('dsh> ')
     await session.close('test complete')
   })
 })

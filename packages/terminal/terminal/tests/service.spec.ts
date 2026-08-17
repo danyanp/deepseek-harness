@@ -49,6 +49,7 @@ async function disposeAgentScope(agent: Agent): Promise<void> {
 
 class StubSession implements TerminalBackendSession {
   readonly motd = 'stub ready'
+  readonly prompt?: string
   readonly pid = 123
   closed: string[] = []
   statusValue: TerminalSessionStatus = { kind: 'running' }
@@ -56,6 +57,10 @@ class StubSession implements TerminalBackendSession {
   rejectSend = false
   rejectClose = false
   closeGate: PromiseWithResolvers<undefined> | undefined
+
+  constructor(prompt?: string) {
+    if (prompt !== undefined) this.prompt = prompt
+  }
 
   startSend(_request: TerminalSendRequest): TerminalSendOperation {
     if (this.rejectSend) {
@@ -170,6 +175,27 @@ describe('TerminalSessionService ownership and lifecycle', () => {
     expect(() => ctx.terminals.read(foreign, created.sessionId)).toThrow('belongs to another agent')
     expect(() => ctx.terminals.signal(foreign, created.sessionId, 'SIGINT')).toThrow('belongs to another agent')
     await expect(Promise.resolve().then(() => ctx.terminals.kill(foreign, created.sessionId))).rejects.toThrow('belongs to another agent')
+  })
+
+  it('publishes the backend-owned controlled prompt on every session snapshot', async () => {
+    const ctx = await harness()
+    ctx.terminals.registerBackend(backend('bare').provider)
+    ctx.terminals.registerBackend({
+      type: 'prompted',
+      async spawn() {
+        return new StubSession('dsh> ')
+      },
+    })
+    const owner = stubAgent(ctx, 'prompt-owner')
+    ctx.agents.register(owner)
+
+    const bare = await ctx.terminals.spawn(owner, { type: 'bare' })
+    expect(bare).not.toHaveProperty('prompt')
+    expect(ctx.terminals.list(owner)[0]).not.toHaveProperty('prompt')
+
+    const prompted = await ctx.terminals.spawn(owner, { type: 'prompted' })
+    expect(prompted).toMatchObject({ type: 'prompted', prompt: 'dsh> ' })
+    expect(ctx.terminals.list(owner).at(-1)).toMatchObject({ sessionId: prompted.sessionId, prompt: 'dsh> ' })
   })
 
   it('rejects unknown backends, non-live owners, duplicate names, and active sends', async () => {

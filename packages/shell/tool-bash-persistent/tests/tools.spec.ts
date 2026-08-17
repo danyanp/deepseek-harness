@@ -100,22 +100,26 @@ type StubMode =
   | 'paged-scrollback'
 
 class StubPtySession implements TerminalBackendSession {
-  readonly motd = '__DSH_PERSISTENT_BASH_PROMPT__ '
+  readonly motd = 'stub> '
+  readonly prompt?: string
   readonly pid = 123
   statusValue: TerminalSessionStatus = { kind: 'running' }
   scrollback = this.motd
   closed: string[] = []
   mode: StubMode
   sends = 0
+  sent: string[] = []
   pendingText = ''
   historyTruncated = false
 
-  constructor(mode: StubMode) {
+  constructor(mode: StubMode, withPrompt = true) {
     this.mode = mode
+    if (withPrompt) this.prompt = this.motd
   }
 
   startSend(request: TerminalSendRequest): TerminalSendOperation {
     this.sends += 1
+    this.sent.push(request.text)
     if (request.text.startsWith('stty -echo')) {
       if (this.mode === 'init-exit') {
         this.statusValue = { kind: 'exited', exitCode: 1, signal: null }
@@ -265,13 +269,13 @@ class StubPtySession implements TerminalBackendSession {
   }
 }
 
-function stubBackend(initialMode: StubMode = 'normal') {
+function stubBackend(initialMode: StubMode = 'normal', withPrompt = true) {
   const sessions: StubPtySession[] = []
   const backend: TerminalBackend = {
     type: 'stub',
     async spawn() {
       if (initialMode === 'spawn-error') throw new Error('stub spawn failed')
-      const session = new StubPtySession(initialMode)
+      const session = new StubPtySession(initialMode, withPrompt)
       sessions.push(session)
       return session
     },
@@ -282,6 +286,7 @@ function stubBackend(initialMode: StubMode = 'normal') {
 async function setup(
   config: ToolBashPersistent.Config = { backendType: 'stub' },
   initialMode: StubMode = 'normal',
+  withPrompt = true,
 ) {
   const ctx = new Context()
   contexts.push(ctx)
@@ -289,7 +294,7 @@ async function setup(
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(TerminalSessionService)
-  const stub = stubBackend(initialMode)
+  const stub = stubBackend(initialMode, withPrompt)
   ctx.terminals.registerBackend(stub.backend)
   const fiber = await ctx.plugin(ToolBashPersistent, config)
   return { ctx, stub, fiber, owner: agent(ctx, '/workspace') }
@@ -325,6 +330,29 @@ describe('tool-bash-persistent', () => {
     expect(ctx.tools.get('bash')).toBeUndefined()
   })
 
+  it('uses the backend-reported prompt and never rewrites the shell PS1', async () => {
+    const { ctx, owner, stub } = await setup()
+    await call(ctx, owner, 'warm up')
+    const session = stub.sessions[0]!
+    expect(session.sent[0]).toBe('stty -echo')
+    expect(session.prompt).toBe('stub> ')
+    expect(text(await call(ctx, owner, 'echo'))).toBe('hello from stub')
+  })
+
+  it('still completes through end markers when the backend reports no prompt', async () => {
+    const { ctx, owner } = await setup(undefined, 'normal', false)
+    expect(text(await call(ctx, owner, 'echo'))).toBe('hello from stub')
+  })
+
+  it('returns bounded partial output from a prompt-less backend on timeout', async () => {
+    const { ctx, owner, stub } = await setup({ backendType: 'stub', timeoutMs: 10 }, 'normal', false)
+    await call(ctx, owner, 'warm up')
+    stub.sessions[0]!.mode = 'wait-for-abort'
+    const result = await call(ctx, owner, 'hang')
+    expect(text(result)).toContain('partial output')
+    expect(text(result)).toContain('timed out')
+  })
+
   it('handles inferred idle, prompt fallback, shell exit, clipping, and cleanup', async () => {
     const { ctx, owner, stub, fiber } = await setup({
       backendType: 'stub',
@@ -343,13 +371,13 @@ describe('tool-bash-persistent', () => {
     session.mode = 'prompt-only'
     const promptFallback = text(await call(ctx, owner, 'bad {'))
     expect(promptFallback).toContain('bash: synt')
-    expect(promptFallback).not.toContain('DSH_PERSISTENT_BASH_PROMPT')
+    expect(promptFallback).not.toContain('stub> ')
 
     session.mode = 'prompt-crlf'
     session.scrollback = ''
     const crlfPromptFallback = text(await call(ctx, owner, 'bad {'))
     expect(crlfPromptFallback).toContain('bash: synt')
-    expect(crlfPromptFallback).not.toContain('DSH_PERSISTENT_BASH_PROMPT')
+    expect(crlfPromptFallback).not.toContain('stub> ')
 
     session.mode = 'end-only'
     session.scrollback = ''
@@ -444,7 +472,7 @@ describe('tool-bash-persistent', () => {
     const result = text(await call(ctx, owner, 'bad {'))
     expect(result).toContain('partial syntax output')
     expect(result).toContain('bash: syntax error')
-    expect(result).not.toContain('DSH_PERSISTENT_BASH_PROMPT')
+    expect(result).not.toContain('stub> ')
     expect(result).not.toContain('DSH_PERSISTENT_BASH_START')
   })
 
