@@ -7,7 +7,6 @@ import type {
   ConversationSessionHeaderSlotProps, ConversationSessionSlotProps,
 } from '../contract/slots.ts'
 import type { ViewTab } from '../contract/views.ts'
-import { HeaderMoreMenu, type MenuViewRow } from './HeaderMoreMenu.tsx'
 import css from './ConversationRoot.module.css'
 
 /** Full props composed from the strict session body contract. */
@@ -76,16 +75,6 @@ export function ConversationSessionHeader({
   const blank = useSession(s => s.blank)
   const hideChrome = blank && composerPhase === 'blank'
 
-  // Menu rows are pure data over the ledger + store: activation writes the
-  // same view field the tab strip writes, so switching rides one source.
-  const menuRows: MenuViewRow[] = tabs.map(tab => ({
-    key: tab.id,
-    label: tab.label,
-    icon: tab.id === DEFAULT_VIEW_ID ? 'chat' : 'traj',
-    selected: tab.id === active?.id,
-    activate: () => { actions.setView(tab.id) },
-  }))
-
   return (
     <header
       className={clsx(css.header, hideChrome && css.headerHidden)}
@@ -122,9 +111,6 @@ export function ConversationSessionHeader({
               {renderSlot('conversation.session.header.utilities', {})}
             </div>
           </div>
-          {tabs.length > 1 && (
-            <HeaderMoreMenu rows={menuRows} label={t('header.views.label')} groupLabel={t('header.views.group')} />
-          )}
           {tabs.length > 1 && (
             <div className={css.tabs} role="tablist">
               {tabs.map(viewTab => (

@@ -1957,13 +1957,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'Startup facts about one established tunnel.',
     methods: [
       {
-        signature: 'backend: \'cloudflared\'',
+        signature: 'backend: TunnelBackend',
         description: 'The backend that produced this tunnel.',
         parameters: [],
       },
       {
         signature: 'host: string',
-        description: 'Public hostname without scheme or port (the edge serves 443).',
+        description: 'Public authority for the /api trust fence: bare hostname when the backend serves the default port (cloudflared\'s edge serves 443), `host:port` when the backend names one (frp\'s forwarded port).',
         parameters: [],
       },
       {
@@ -1973,7 +1973,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'target: string',
-        description: 'Local origin the edge forwards to (`http://<bind-host>:<port>`).',
+        description: 'Local origin the public side forwards to (`http://<bind-host>:<port>`).',
         parameters: [],
       },
     ],
@@ -2781,6 +2781,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ClientResponse {\n    type: \'client-response\';\n    rpcId: RpcId;\n    result: RpcResult<unknown>;\n}',
   },
   {
+    name: 'CloudflaredConfig',
+    declaration: 'export interface CloudflaredConfig {\n    backend: \'cloudflared\';\n    binary?: string;\n    startupTimeoutMs?: number;\n    printUrl?: boolean;\n}',
+  },
+  {
     name: 'CodeBindingErrorClass',
     declaration: 'export interface CodeBindingErrorClass {\n    name: string;\n    memberNameProperty: string;\n}',
   },
@@ -3099,6 +3103,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'FinishReasonMap',
     declaration: 'export interface FinishReasonMap {\n    \'stop\': {\n        kind: \'stop\';\n    };\n    \'tool-calls\': {\n        kind: \'tool-calls\';\n    };\n    \'max-tokens\': {\n        kind: \'max-tokens\';\n    };\n    \'aborted\': {\n        kind: \'aborted\';\n        failure: LlmFailure;\n    };\n    \'error\': {\n        kind: \'error\';\n        failure: LlmFailure;\n    };\n}',
+  },
+  {
+    name: 'FrpcConfig',
+    declaration: 'export interface FrpcConfig {\n    backend: \'frpc\';\n    publicHost: string;\n    probeTimeoutMs?: number;\n    printUrl?: boolean;\n}',
   },
   {
     name: 'FsDirEntry',
@@ -4507,6 +4515,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ToolSchema',
     declaration: 'export interface ToolSchema {\n    name: string;\n    description: string;\n    parameters: Record<string, unknown>;\n}',
+  },
+  {
+    name: 'TunnelBackend',
+    declaration: 'export type TunnelBackend = TunnelConfig[\'backend\'];',
+  },
+  {
+    name: 'TunnelConfig',
+    declaration: 'export type TunnelConfig = CloudflaredConfig | FrpcConfig;',
   },
   {
     name: 'TurnEndCancelCause',

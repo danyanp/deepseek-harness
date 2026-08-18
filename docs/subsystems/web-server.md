@@ -68,7 +68,7 @@ Source: [`packages/client/connection/src/rpc.ts:56`](../../packages/client/conne
 
 Startup facts about one established tunnel.
 
-Source: [`packages/host/tunnel/src/index.ts:49`](../../packages/host/tunnel/src/index.ts)
+Source: [`packages/host/tunnel/src/types.ts:40`](../../packages/host/tunnel/src/types.ts)
 
 <a id="ctxwebserver--webserver"></a>
 

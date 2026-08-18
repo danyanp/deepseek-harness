@@ -27,6 +27,8 @@ import { ComposerSubmissionPolicy } from './input/submission-policy.ts'
 import { InputBar } from './skeleton/InputBar.tsx'
 import { NavTrigger, type NavTriggerInjected } from './skeleton/NavTrigger.tsx'
 import { EnterBehaviorRow } from './settings/EnterBehaviorRow.tsx'
+import { ViewNavigationSettingsSection } from './settings/ViewNavigationSettingsSection.tsx'
+import type { ViewNavInjected } from './contract/settings.ts'
 import type { EnterBehaviorRowInjected } from './settings/EnterBehaviorRow.tsx'
 import { ChatView } from './chat/ChatView.tsx'
 import { StatsLine } from './chat/StatsLine.tsx'
@@ -166,6 +168,27 @@ export function apply(ctx: Context): void {
     version: () => slots.getVersion('conversation.view'),
   }
 
+  // Per-session chat-store actions, captured at each session entry's inject
+  // (the settings view-navigation section writes the current session's view
+  // through this registry — root-scoped seats cannot reach the instance).
+  const viewActions = new Map<SessionId, BoundActions<typeof chatStore>>()
+
+  // The view-navigation settings section: the shell-independent view switch
+  // (mobile top bar carries none; desktop keeps its tab strip). Navigation
+  // verbs per registered view — the active view stays the session's live
+  // fact, owned by the chat store the tab strip writes.
+  ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section',
+    id: 'conversation-views',
+    order: 8,
+    label: () => t('settings.viewNav'),
+    locale: NS,
+    inject: (): ViewNavInjected => ({
+      views,
+      navigate: (sessionId, view) => { viewActions.get(sessionId)?.setView(view) },
+    }),
+  }, ViewNavigationSettingsSection))
+
   // The per-session input machine registry (SessionInputResolver face; published as
   // ctx.conversation.input by the service below sharing this one instance).
   const inputHub = new InputHub(ctx, t)
@@ -244,8 +267,11 @@ export function apply(ctx: Context): void {
       'conversation.view': { kind: 'list', scope: 'session' },
     },
     store: chatStore,
-    inject: (sessionId: SessionId, _actions: BoundActions<typeof chatStore>): ConversationSessionInjected => {
+    inject: (sessionId: SessionId, actions: BoundActions<typeof chatStore>): ConversationSessionInjected => {
       const conversation = concreteConversation(ctx)
+      // Per-session view writes for the settings section (root scope cannot
+      // reach this instance; the inject runs on each session instantiation).
+      viewActions.set(sessionId, actions)
       return {
         views,
         releaseSessionImages: (id) => { conversation.releaseSessionImages(id) },

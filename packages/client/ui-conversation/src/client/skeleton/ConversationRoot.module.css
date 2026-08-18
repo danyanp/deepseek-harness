@@ -402,9 +402,12 @@
    (title | menu) layout; the menu trigger pins the header's right edge. */
 :global([data-mobile]) .root[data-phase='active'] {
   display: grid;
-  /* 48px side tracks (40px control + 8px breathing) keep the header's title
-     column exactly viewport-centered between the ☰ and ⋯ controls. */
+  /* Matching 48px side tracks keep the title column exactly
+     viewport-centered beside the ☰ control (no right-side control since the
+     ⋯ view menu was dropped; the track stays as the symmetric reserve). */
   grid-template-columns: 48px minmax(0, 1fr) 48px;
+  /* Row 1: nav | header (the title row alone — the tab strip and every
+     action row are wide-only). Row 2: scroll body. */
   grid-template-rows: auto minmax(0, 1fr);
 }
 
@@ -412,27 +415,40 @@
   display: flex;
   grid-column: 1;
   grid-row: 1;
-  align-items: center;
+  align-items: start;
   justify-content: center;
-  /* Match the header's top pad so the trigger centers on the title row. */
-  padding-top: max(8px, env(safe-area-inset-top));
+  /* The header's first row is the title row (the tab bar is row 2); keep
+     the trigger inside that row's height so it cannot spill onto the bar.
+     Right bias gives the title an 8px gutter off the trigger. */
+  height: 40px;
+  margin-top: max(8px, env(safe-area-inset-top));
+  padding-right: 4px;
 }
 
 :global([data-mobile]) .root[data-phase='active'] .header {
-  /* Root columns 2..3 (title | ⋯): the title column is bounded by the two
-     48px root side tracks, so its center is the viewport's center. */
-  grid-column: 2 / 4;
+  /* Root column 2: the title column is bounded by the two 48px side tracks
+     (nav left, symmetric reserve right), so the centered title's optical
+     axis is the viewport's. */
+  grid-column: 2;
   grid-row: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
   align-items: center;
   min-height: 40px;
   padding: max(8px, env(safe-area-inset-top)) 0 0 0;
 }
 
+/* The header's one child row: the flattened title. */
+:global([data-mobile]) .root[data-phase='active'] .titleRow {
+  grid-column: 1;
+  grid-row: 1;
+}
+
 :global([data-mobile]) .root[data-phase='active'] .header::after {
-  /* Widen the 1px separator over the nav cell so it reads as one rule. */
-  left: -48px;
+  /* The active tab's underline carries the row's hierarchy on mobile; the
+     header's own separator would double it. */
+  display: none;
 }
 
 :global([data-mobile]) .root[data-phase='active'] .scrollBody {
@@ -441,10 +457,9 @@
 }
 
 /* The header's inner wide rows reduce to the centered title: the titleRow
-   wrapper flattens into track 2 (track 1 is the nav-mirroring reserve). */
+   wrapper flattens (position comes from the header grid rules above). */
 :global([data-mobile]) .titleRow {
   display: block;
-  grid-column: 1;
   min-width: 0;
 }
 
@@ -452,7 +467,9 @@
   min-width: 0;
 }
 
-/* Centered, ellipsized title: the current crumb fills the center zone. */
+/* Centered ellipsized title: the crumb centers between the nav track and
+   the header's matching right reserve (the grid below keeps the title
+   column viewport-symmetric). */
 :global([data-mobile]) .crumbs {
   flex: 1 1 100%;
   width: 100%;
@@ -477,8 +494,8 @@
   text-overflow: ellipsis;
 }
 
-/* Wide-only chrome collapses: actions/utilities ride the desktop row, tabs
-   ride the view menu (HeaderMoreMenu). */
+/* Wide-only chrome collapses: actions/utilities and the tab strip ride the
+   desktop rows (the mobile top bar is nav + title, nothing else). */
 :global([data-mobile]) .headerActions,
 :global([data-mobile]) .headerUtilities,
 :global([data-mobile]) .tabs {
